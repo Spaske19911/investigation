@@ -3,6 +3,16 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { BUILTIN_SCENARIOS, DEFAULT_SCENARIO_ID, loadFileScenarios } from '../data/scenarios'
 import { caseDb, type StoredCase } from '../db/caseDb'
 import { writeCaseFile, type SaveToProjectResult } from '../db/projectFiles'
+
+export interface SaveToProjectOptions {
+  /** Open the case once the page has reloaded with the new file. */
+  play?: boolean
+  /** The JSON may differ from a case with the same id: drop its old progress. */
+  fresh?: boolean
+}
+
+/** Survives the reload Vite does after a new case file appears. */
+const PLAY_AFTER_RELOAD = 'noir-play-after-reload'
 import { parseScenario } from '../schema/parseScenario'
 import { evaluateDeduction, penaltySeconds, type DeductionResult } from '../engine/deduction'
 import { codeMatches } from '../engine/passcode'
@@ -82,7 +92,7 @@ export interface GameState {
    * An imported copy is removed from the browser so the file becomes the only
    * version; progress is kept. Vite then reloads the page with the file case.
    */
-  saveCaseToProject: (scenario: Scenario, overwrite?: boolean) => Promise<SaveToProjectResult>
+  saveCaseToProject: (scenario: Scenario, overwrite?: boolean, options?: SaveToProjectOptions) => Promise<SaveToProjectResult>
   playCase: (id: ScenarioId) => void
   setLibraryOpen: (open: boolean) => void
 
@@ -203,7 +213,11 @@ export const useGameStore = create<GameState>()(
             if (existing && existing.origin !== 'imported') continue // shadowed by a shipped case
             library[result.scenario.id] = { scenario: result.scenario, origin: 'imported', addedAt: stored.addedAt }
           }
-          const activeScenarioId = library[get().activeScenarioId] ? get().activeScenarioId : DEFAULT_SCENARIO_ID
+          // A case just saved with "Add & play" opens once its file has loaded.
+          const pending = sessionStorage.getItem(PLAY_AFTER_RELOAD)
+          sessionStorage.removeItem(PLAY_AFTER_RELOAD)
+          const wanted = pending && library[pending] ? pending : get().activeScenarioId
+          const activeScenarioId = library[wanted] ? wanted : DEFAULT_SCENARIO_ID
           set({ library, libraryReady: true, activeScenarioId })
         },
 
@@ -239,7 +253,7 @@ export const useGameStore = create<GameState>()(
           })
         },
 
-        saveCaseToProject: async (scenario, overwrite = false) => {
+        saveCaseToProject: async (scenario, overwrite = false, options = {}) => {
           const entry = get().library[scenario.id]
           if (entry?.origin === 'builtin') {
             return { ok: false, error: `"${scenario.id}" belongs to a built-in case. Change the case id first.` }
@@ -252,7 +266,7 @@ export const useGameStore = create<GameState>()(
             if (wasImported) await caseDb.put(entry.scenario) // put it back
             return result
           }
-          if (result.status === 'replaced' && entry?.origin === 'file') {
+          if (options.fresh || (result.status === 'replaced' && entry?.origin === 'file')) {
             // The file's clues may have changed: old progress no longer fits.
             set((s) => {
               const { [scenario.id]: _stale, ...progress } = s.progress
@@ -260,6 +274,7 @@ export const useGameStore = create<GameState>()(
               return { progress }
             })
           }
+          if (options.play) sessionStorage.setItem(PLAY_AFTER_RELOAD, scenario.id)
           // Vite normally reloads by itself when the file appears; this is the fallback.
           window.setTimeout(() => window.location.reload(), 1200)
           return result

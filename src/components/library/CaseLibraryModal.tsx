@@ -23,6 +23,7 @@ import { CAN_SAVE_TO_PROJECT } from '../../db/projectFiles'
 import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from '../../schema/geminiPrompt'
 import { parseScenario, type ParseResult } from '../../schema/parseScenario'
 import { useGameStore } from '../../store/gameStore'
+import type { SaveToProjectOptions } from '../../store/gameStore'
 import type { CaseOrigin, LibraryEntry } from '../../types/game'
 import type { Scenario } from '../../types/scenario'
 import { DifficultyMeter } from '../shared/DifficultyMeter'
@@ -60,12 +61,12 @@ type SaveState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved'; path: st
 function useSaveToProject() {
   const saveCaseToProject = useGameStore((s) => s.saveCaseToProject)
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
-  const save = async (scenario: Scenario) => {
+  const save = async (scenario: Scenario, options?: SaveToProjectOptions) => {
     setState({ kind: 'busy' })
-    let result = await saveCaseToProject(scenario)
+    let result = await saveCaseToProject(scenario, false, options)
     if (!result.ok && result.exists) {
       if (!window.confirm(`${result.error}\nReplace it? Progress on that case will be reset.`)) return setState({ kind: 'idle' })
-      result = await saveCaseToProject(scenario, true)
+      result = await saveCaseToProject(scenario, true, options)
     }
     setState(result.ok ? { kind: 'saved', path: result.path } : { kind: 'error', message: [result.error, ...(result.details ?? [])].join(' ') })
   }
@@ -454,6 +455,11 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
     const { scenario } = result
     if (library[scenario.id]?.origin === 'imported' && !window.confirm(`Replace the imported case "${scenario.title}"? Its progress will be reset.`))
       return
+    if (CAN_SAVE_TO_PROJECT) {
+      // Local dev server: every imported case becomes a project file (src/data/scenarios/generated/).
+      await project.save(scenario, { play: andPlay, fresh: Boolean(library[scenario.id]) })
+      return
+    }
     setBusy(true)
     try {
       await importCase(scenario)
@@ -527,19 +533,13 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
 
       <div className="mt-3 flex justify-end gap-2">
         {CAN_SAVE_TO_PROJECT && (
-          <button
-            type="button"
-            disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
-            onClick={() => result?.ok && void project.save(result.scenario)}
-            title="Write it to src/data/scenarios/generated/ so it ships with the next deploy (dev server only)"
-            className="mr-auto flex items-center gap-1.5 rounded border border-ink/30 px-4 py-1.5 text-sm text-ink hover:bg-black/5 disabled:opacity-40"
-          >
-            <FolderInput className="size-4" /> Save to project
-          </button>
+          <p className="mr-auto flex items-center gap-1.5 self-center text-xs text-ink-soft">
+            <FolderInput className="size-3.5" /> Saved as a file in <code className="font-mono">src/data/scenarios/generated/</code>
+          </p>
         )}
         <button
           type="button"
-          disabled={!result?.ok || busy}
+          disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
           onClick={() => void save(false)}
           className="rounded border border-ink/30 px-4 py-1.5 text-sm text-ink hover:bg-black/5 disabled:opacity-40"
         >
@@ -547,7 +547,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
         </button>
         <button
           type="button"
-          disabled={!result?.ok || busy}
+          disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
           onClick={() => void save(true)}
           className="flex items-center gap-1.5 rounded bg-red-800 px-4 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:bg-stone-500"
         >
