@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { BUILTIN_SCENARIOS, DEFAULT_SCENARIO_ID, loadFileScenarios } from '../data/scenarios'
 import { caseDb, type StoredCase } from '../db/caseDb'
+import { writeCaseFile, type SaveToProjectResult } from '../db/projectFiles'
 import { parseScenario } from '../schema/parseScenario'
 import { evaluateDeduction, penaltySeconds, type DeductionResult } from '../engine/deduction'
 import { codeMatches } from '../engine/passcode'
@@ -76,6 +77,12 @@ export interface GameState {
   /** Saves to IndexedDB. Throws if the id belongs to a built-in or project-file case. */
   importCase: (scenario: Scenario) => Promise<'added' | 'replaced'>
   deleteCase: (id: ScenarioId) => Promise<void>
+  /**
+   * Dev server only: writes the case to src/data/scenarios/generated/<id>.json.
+   * An imported copy is removed from the browser so the file becomes the only
+   * version; progress is kept. Vite then reloads the page with the file case.
+   */
+  saveCaseToProject: (scenario: Scenario, overwrite?: boolean) => Promise<SaveToProjectResult>
   playCase: (id: ScenarioId) => void
   setLibraryOpen: (open: boolean) => void
 
@@ -230,6 +237,32 @@ export const useGameStore = create<GameState>()(
             void _progress
             return { library, progress }
           })
+        },
+
+        saveCaseToProject: async (scenario, overwrite = false) => {
+          const entry = get().library[scenario.id]
+          if (entry?.origin === 'builtin') {
+            return { ok: false, error: `"${scenario.id}" belongs to a built-in case. Change the case id first.` }
+          }
+          // Drop the browser copy first: Vite may reload the page as soon as the file lands.
+          const wasImported = entry?.origin === 'imported'
+          if (wasImported) await caseDb.remove(scenario.id)
+          const result = await writeCaseFile(scenario, overwrite)
+          if (!result.ok) {
+            if (wasImported) await caseDb.put(entry.scenario) // put it back
+            return result
+          }
+          if (result.status === 'replaced' && entry?.origin === 'file') {
+            // The file's clues may have changed: old progress no longer fits.
+            set((s) => {
+              const { [scenario.id]: _stale, ...progress } = s.progress
+              void _stale
+              return { progress }
+            })
+          }
+          // Vite normally reloads by itself when the file appears; this is the fallback.
+          window.setTimeout(() => window.location.reload(), 1200)
+          return result
         },
 
         playCase: (id) => {

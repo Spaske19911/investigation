@@ -1,4 +1,16 @@
-import { ArrowDownWideNarrow, Check, ClipboardCopy, Download, FileUp, FolderOpen, Play, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
+import {
+  ArrowDownWideNarrow,
+  Check,
+  ClipboardCopy,
+  Download,
+  FileUp,
+  FolderInput,
+  FolderOpen,
+  Play,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react'
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import {
   DIFFICULTY_FILTERS,
@@ -7,10 +19,12 @@ import {
   resolveDifficulty,
   type DifficultyFilter,
 } from '../../engine/difficulty'
+import { CAN_SAVE_TO_PROJECT } from '../../db/projectFiles'
 import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from '../../schema/geminiPrompt'
 import { parseScenario, type ParseResult } from '../../schema/parseScenario'
 import { useGameStore } from '../../store/gameStore'
 import type { CaseOrigin, LibraryEntry } from '../../types/game'
+import type { Scenario } from '../../types/scenario'
 import { DifficultyMeter } from '../shared/DifficultyMeter'
 import { Modal } from '../shared/Modal'
 
@@ -38,6 +52,35 @@ async function copyText(text: string): Promise<boolean> {
     area.remove()
     return ok
   }
+}
+
+type SaveState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved'; path: string } | { kind: 'error'; message: string }
+
+/** Writes a case into the project folder (dev server only), asking before it replaces a file. */
+function useSaveToProject() {
+  const saveCaseToProject = useGameStore((s) => s.saveCaseToProject)
+  const [state, setState] = useState<SaveState>({ kind: 'idle' })
+  const save = async (scenario: Scenario) => {
+    setState({ kind: 'busy' })
+    let result = await saveCaseToProject(scenario)
+    if (!result.ok && result.exists) {
+      if (!window.confirm(`${result.error}\nReplace it? Progress on that case will be reset.`)) return setState({ kind: 'idle' })
+      result = await saveCaseToProject(scenario, true)
+    }
+    setState(result.ok ? { kind: 'saved', path: result.path } : { kind: 'error', message: [result.error, ...(result.details ?? [])].join(' ') })
+  }
+  return { state, save }
+}
+
+function SaveStatus({ state }: { state: SaveState }) {
+  if (state.kind === 'saved')
+    return (
+      <p className="mt-2 text-xs text-emerald-900">
+        Saved to <code className="font-mono">{state.path}</code>. Reloading… Commit and push it to put it online.
+      </p>
+    )
+  if (state.kind === 'error') return <p className="mt-2 text-xs text-red-800">{state.message}</p>
+  return null
 }
 
 const ORIGIN_LABEL: Record<CaseOrigin, string> = {
@@ -182,6 +225,7 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
   const playCase = useGameStore((s) => s.playCase)
   const deleteCase = useGameStore((s) => s.deleteCase)
   const isActive = activeId === scenario.id
+  const project = useSaveToProject()
 
   const status = progress?.solved
     ? 'Solved'
@@ -215,6 +259,18 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
         <button type="button" onClick={exportJson} title="Download as JSON" className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink">
           <Download className="size-4" />
         </button>
+        {origin === 'imported' && CAN_SAVE_TO_PROJECT && (
+          <button
+            type="button"
+            title="Save to the project folder (src/data/scenarios/generated/), so it ships with the next deploy"
+            aria-label="Save to project"
+            disabled={project.state.kind === 'busy' || project.state.kind === 'saved'}
+            onClick={() => void project.save(scenario)}
+            className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink disabled:opacity-40"
+          >
+            <FolderInput className="size-4" />
+          </button>
+        )}
         {origin === 'imported' && (
           <button
             type="button"
@@ -226,6 +282,7 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
           </button>
         )}
       </div>
+      <SaveStatus state={project.state} />
     </li>
   )
 }
@@ -376,6 +433,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
   const [result, setResult] = useState<ParseResult | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const project = useSaveToProject()
 
   const check = (value: string) => {
     setSaveError(null)
@@ -465,8 +523,20 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
       )}
 
       {saveError && <p className="mt-2 text-sm text-red-800">{saveError}</p>}
+      <SaveStatus state={project.state} />
 
       <div className="mt-3 flex justify-end gap-2">
+        {CAN_SAVE_TO_PROJECT && (
+          <button
+            type="button"
+            disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
+            onClick={() => result?.ok && void project.save(result.scenario)}
+            title="Write it to src/data/scenarios/generated/ so it ships with the next deploy (dev server only)"
+            className="mr-auto flex items-center gap-1.5 rounded border border-ink/30 px-4 py-1.5 text-sm text-ink hover:bg-black/5 disabled:opacity-40"
+          >
+            <FolderInput className="size-4" /> Save to project
+          </button>
+        )}
         <button
           type="button"
           disabled={!result?.ok || busy}

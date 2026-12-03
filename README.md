@@ -102,6 +102,21 @@ The script asks Gemini for a case and checks it. If the case fails, it sends the
 
 Player progress for every case is kept in `localStorage` (`noir-casefiles`), keyed by case id.
 
+**Imported cases exist only in that one browser.** To make a case available on every computer, save it into the project:
+
+1. Run `npm run dev` and open the game.
+2. Do one of the following:
+   - In **Case library → Import case**, press **Save to project**.
+   - Press the folder icon on an imported case card.
+3. The case is written to `src/data/scenarios/generated/<id>.json` and the page reloads. Your progress is kept.
+4. Commit and push; Vercel deploys it for everyone.
+
+Saving to the project only works on the local dev server (`scripts/vite-plugin-case-files.ts`):
+- it is not part of `vite build`, so the deployed site cannot write files;
+- it accepts requests only from your own computer;
+- it validates the case;
+- it asks before replacing an existing file.
+
 ### What makes a case valid
 
 `src/schema/parseScenario.ts` is the single entry point for case data that hasn't been checked yet:
