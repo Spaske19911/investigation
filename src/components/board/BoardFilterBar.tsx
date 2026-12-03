@@ -16,10 +16,10 @@ export function BoardFilterBar({ counts, matches }: { counts: Partial<Record<Clu
 
   return (
     <div
-      className="absolute top-9 left-4 z-[9500] flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-1.5"
+      className="absolute top-9 right-0 left-0 z-[9500] flex flex-nowrap items-center gap-1.5 overflow-x-auto px-3 pb-1 scrollbar-thin sm:right-auto sm:left-4 sm:max-w-[calc(100%-2rem)] sm:flex-wrap sm:overflow-visible sm:px-0"
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <label className="flex items-center gap-1.5 rounded-md border border-white/10 bg-noir-900/90 px-2.5 py-1.5 shadow-lg backdrop-blur focus-within:border-brass/60">
+      <label className="flex shrink-0 items-center gap-1.5 rounded-md border border-white/10 bg-noir-900/90 px-2.5 py-1.5 shadow-lg backdrop-blur focus-within:border-brass/60">
         <Search className="size-3.5 text-stone-500" />
         <input
           value={filter.query}
@@ -27,7 +27,7 @@ export function BoardFilterBar({ counts, matches }: { counts: Partial<Record<Clu
           onKeyDown={(e) => e.key === 'Escape' && setFilter({ query: '' })}
           placeholder="Search cards & notes…"
           aria-label="Search the board"
-          className="w-44 bg-transparent text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none"
+          className="w-32 bg-transparent text-xs sm:w-44 text-stone-100 placeholder:text-stone-500 focus:outline-none"
         />
       </label>
       {ORDER.filter((c) => counts[c]).map((c) => {
@@ -40,7 +40,7 @@ export function BoardFilterBar({ counts, matches }: { counts: Partial<Record<Clu
             type="button"
             aria-pressed={on}
             onClick={() => toggle(c)}
-            className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-medium shadow-lg backdrop-blur transition ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-medium shadow-lg backdrop-blur transition ${
               on ? 'border-white/40 bg-stone-100 text-noir-950' : 'border-white/10 bg-noir-900/90 text-stone-300 hover:text-white'
             }`}
           >
@@ -55,7 +55,7 @@ export function BoardFilterBar({ counts, matches }: { counts: Partial<Record<Clu
         <button
           type="button"
           onClick={() => setFilter({ query: '', categories: [] })}
-          className="flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] text-stone-400 hover:text-white"
+          className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-[11px] whitespace-nowrap text-stone-400 hover:text-white"
         >
           <X className="size-3" /> Clear{matches !== null ? ` · ${matches} match${matches === 1 ? '' : 'es'}` : ''}
         </button>

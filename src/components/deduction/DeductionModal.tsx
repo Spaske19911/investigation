@@ -78,7 +78,7 @@ function DeductionSheetView({ onSolved }: { onSolved: () => void }) {
   }
 
   return (
-    <div className="paper paper-cream rounded-sm px-8 py-9 sm:px-12">
+    <div className="paper paper-cream rounded-sm px-5 py-7 sm:py-9 sm:px-12">
       <header className="border-b-2 border-ink/60 pb-4">
         <div className="flex items-center gap-2 text-[11px] tracking-[0.22em] text-ink-soft uppercase">
           <Gavel className="size-3.5" /> Closing report · Episode {scenario.episode}
@@ -198,7 +198,7 @@ function ColdCase() {
   const revealSolution = useGameStore((s) => s.revealSolution)
   const resetCase = useGameStore((s) => s.resetCase)
   return (
-    <div className="paper paper-cream rounded-sm px-8 py-10 text-center sm:px-12">
+    <div className="paper paper-cream rounded-sm px-5 py-8 sm:py-10 text-center sm:px-12">
       <Snowflake className="mx-auto size-10 text-sky-900/70" />
       <p className="mt-4 text-[11px] tracking-[0.25em] text-ink-soft uppercase">Episode {scenario.episode} · {scenario.title}</p>
       <h2 className="mt-2 font-typewriter text-3xl text-ink">The case has gone cold</h2>
@@ -248,7 +248,7 @@ function BlankSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`max-w-[19rem] cursor-pointer appearance-none truncate border-b-2 bg-transparent px-1 pr-5 font-typewriter text-[17px] leading-tight transition focus:outline-none ${
+        className={`max-w-[min(19rem,72vw)] cursor-pointer appearance-none truncate border-b-2 bg-transparent px-1 pr-5 font-typewriter text-[17px] leading-tight transition focus:outline-none ${
           value ? 'border-ink text-red-900' : 'border-dashed border-ink/50 text-ink-soft'
         } hover:bg-black/5 focus:bg-black/5`}
       >

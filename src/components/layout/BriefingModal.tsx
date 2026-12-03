@@ -21,7 +21,7 @@ export function BriefingModal() {
 
   return (
     <Modal open={briefingOpen || !briefingSeen} onClose={markBriefingSeen} label="Case briefing" width="max-w-3xl">
-      <div className="paper paper-cream rounded-sm px-8 py-9 sm:px-12">
+      <div className="paper paper-cream rounded-sm px-5 py-7 sm:py-9 sm:px-12">
         <p className="text-[11px] tracking-[0.25em] text-ink-soft uppercase">
           Episode {scenario.episode} · {scenario.setting}
         </p>

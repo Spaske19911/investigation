@@ -26,7 +26,7 @@ export function EnvelopeRevealModal() {
 
   return (
     <Modal open={Boolean(reveal)} onClose={dismiss} label="Envelope unsealed" width="max-w-lg">
-      <div className="paper paper-cream rounded-sm px-8 py-9 text-center font-typewriter">
+      <div className="paper paper-cream rounded-sm px-5 py-7 sm:py-9 sm:px-8 text-center font-typewriter">
         <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#d23a3a,#7f1014_70%)] text-red-50 shadow-lg [animation:seal-break_700ms_ease-out]">
           <MailOpen className="size-9" />
         </div>

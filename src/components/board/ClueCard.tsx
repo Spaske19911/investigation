@@ -5,6 +5,7 @@ import { selectProgress, useGameStore } from '../../store/gameStore'
 import type { BoardCard } from '../../types/game'
 import type { ClueNode } from '../../types/scenario'
 import { CATEGORY_STYLES } from '../shared/meta'
+import { gesture } from './gesture'
 
 interface Props {
   card: BoardCard
@@ -90,6 +91,12 @@ export const ClueCard = memo(function ClueCard({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.pointerId !== e.pointerId) return
+    if (gesture.pinching) {
+      // A second finger turned this into a pinch: drop the drag.
+      drag.current = null
+      setDragging(false)
+      return
+    }
     const dx = e.clientX - d.startX
     const dy = e.clientY - d.startY
     if (!d.moved && Math.hypot(dx, dy) < 4) return
@@ -176,7 +183,7 @@ export const ClueCard = memo(function ClueCard({
             type="button"
             aria-label={note ? 'Edit your note' : 'Add a note'}
             title={note ? 'Edit your note' : 'Add a sticky note'}
-            className="absolute top-2.5 right-6 rounded p-0.5 text-ink-soft opacity-0 transition group-hover:opacity-100 hover:bg-black/10 hover:text-ink"
+            className="absolute top-2.5 right-6 rounded p-0.5 text-ink-soft opacity-0 transition group-hover:opacity-100 hover:bg-black/10 hover:text-ink [@media(hover:none)]:top-1.5 [@media(hover:none)]:right-8 [@media(hover:none)]:p-1.5 [@media(hover:none)]:opacity-60"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
@@ -190,7 +197,7 @@ export const ClueCard = memo(function ClueCard({
             type="button"
             aria-label="Return clue to the desk"
             title="Unpin (removes its strings)"
-            className="absolute top-2.5 right-1.5 rounded p-0.5 text-ink-soft opacity-0 transition group-hover:opacity-100 hover:bg-black/10 hover:text-red-800"
+            className="absolute top-2.5 right-1.5 rounded p-0.5 text-ink-soft opacity-0 transition group-hover:opacity-100 hover:bg-black/10 hover:text-red-800 [@media(hover:none)]:top-1.5 [@media(hover:none)]:right-1 [@media(hover:none)]:p-1.5 [@media(hover:none)]:opacity-60"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()

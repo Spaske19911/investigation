@@ -35,7 +35,7 @@ export function PasscodeModal({ envelope, open, onClose }: { envelope: SealedEnv
 
   return (
     <Modal open={open} onClose={close} label={`Unlock ${envelope.title}`} width="max-w-md">
-      <form onSubmit={submit} className="paper paper-cream rounded-sm px-8 py-9 text-center">
+      <form onSubmit={submit} className="paper paper-cream rounded-sm px-5 py-7 sm:py-9 sm:px-8 text-center">
         <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-ink text-brass-bright shadow">
           <KeyRound className="size-6" />
         </div>

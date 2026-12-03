@@ -8,10 +8,14 @@ import { Toasts } from './components/layout/Toasts'
 import { TopBar } from './components/layout/TopBar'
 import { CaseLibraryModal } from './components/library/CaseLibraryModal'
 import { useEffect } from 'react'
+import { useIsMobile } from './hooks/useMediaQuery'
 import { useGameStore } from './store/gameStore'
 
 export default function App() {
-  const view = useGameStore((s) => s.view)
+  const savedView = useGameStore((s) => s.view)
+  const isMobile = useIsMobile()
+  // A phone is too narrow for side-by-side: Split shows the desk there.
+  const view = isMobile && savedView === 'split' ? 'desk' : savedView
   const libraryReady = useGameStore((s) => s.libraryReady)
   const initLibrary = useGameStore((s) => s.initLibrary)
 

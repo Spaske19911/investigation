@@ -11,12 +11,18 @@ export const DEFAULT_SCENARIO_ID: ScenarioId = harborLights.id
  * Project case files: every `generated/*.json` is bundled automatically.
  * `npm run case:generate` writes here; you can also drop files in by hand.
  */
-const files = import.meta.glob('./generated/*.json', { eager: true, import: 'default' })
+// Read as text, not as JSON modules: an empty or half-written file is then
+// skipped with a warning instead of failing the whole build / dev server.
+const files = import.meta.glob<string>('./generated/*.json', { eager: true, query: '?raw', import: 'default' })
 
 export function loadFileScenarios(): { scenarios: Scenario[]; problems: string[] } {
   const scenarios: Scenario[] = []
   const problems: string[] = []
   for (const [path, json] of Object.entries(files)) {
+    if (!json.trim()) {
+      problems.push(`${path} is empty and was skipped.`)
+      continue
+    }
     const result = parseScenario(json)
     if (result.ok) scenarios.push(result.scenario)
     else problems.push(`${path} is invalid and was skipped:\n  - ${result.errors.join('\n  - ')}`)

@@ -24,14 +24,14 @@ export function Modal({ open, onClose, children, width = 'max-w-2xl', label }: M
   // is never clipped or covered by a sibling's stacking context.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 backdrop-blur-sm animate-fade-in sm:p-4"
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`relative max-h-[92vh] w-full ${width} overflow-y-auto scrollbar-thin animate-pop-in`}
+        className={`relative max-h-[calc(100dvh-1rem)] w-full min-w-0 ${width} overflow-y-auto overscroll-contain scrollbar-thin animate-pop-in sm:max-h-[92vh]`}
       >
         <button
           type="button"

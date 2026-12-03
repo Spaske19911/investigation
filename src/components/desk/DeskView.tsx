@@ -1,5 +1,5 @@
 import { KeyRound, Lock, MailOpen } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { cluesInDocument, getDocument } from '../../engine/scenario'
 import { useGameStore } from '../../store/gameStore'
 import { useAvailableDocuments, useProgress, useScenario } from '../../store/hooks'
@@ -48,10 +48,17 @@ export function DeskView() {
     if (currentDoc) markDocumentRead(currentDoc.id)
   }, [currentDoc, markDocumentRead])
 
+  // Keep the active folder tab visible when the tab strip scrolls (phones).
+  const navRef = useRef<HTMLElement>(null)
+  const activeKey = current ? `${current.kind}:${current.id}` : ''
+  useEffect(() => {
+    navRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+  }, [activeKey])
+
   return (
     <div className="desk-surface flex h-full min-h-0 flex-col">
       {/* Folder tabs */}
-      <nav className="flex shrink-0 items-end gap-1 overflow-x-auto px-4 pt-3 scrollbar-thin" aria-label="Case documents">
+      <nav ref={navRef} className="flex shrink-0 items-end gap-1 overflow-x-auto px-2 pt-3 scrollbar-thin sm:px-4" aria-label="Case documents">
         {tabs.map((tab) => {
           const isActive =
             current?.kind === tab.kind && current.id === (tab.kind === 'document' ? tab.doc.id : tab.envelope.id)
@@ -62,7 +69,8 @@ export function DeskView() {
                 key={tab.envelope.id}
                 type="button"
                 onClick={() => selectDeskItem({ kind: 'envelope', id: tab.envelope.id })}
-                className={`flex shrink-0 items-center gap-2 rounded-t-md px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition ${
+                data-active={isActive}
+                className={`flex shrink-0 items-center gap-2 rounded-t-md px-2.5 py-2 sm:px-3.5 text-[13px] font-medium whitespace-nowrap transition ${
                   isActive ? 'bg-[#b89462] text-ink' : 'bg-[#6e5536] text-[#e8d6b4] hover:bg-[#82663f]'
                 } ${tab.locked ? '' : 'ml-3'}`}
               >
@@ -88,7 +96,8 @@ export function DeskView() {
               key={doc.id}
               type="button"
               onClick={() => selectDeskItem({ kind: 'document', id: doc.id })}
-              className={`relative flex shrink-0 items-center gap-2 rounded-t-md px-3.5 py-2 text-[13px] font-medium whitespace-nowrap transition ${
+              data-active={isActive}
+              className={`relative flex shrink-0 items-center gap-2 rounded-t-md px-2.5 py-2 sm:px-3.5 text-[13px] font-medium whitespace-nowrap transition ${
                 isActive ? 'bg-[#d9c49b] text-ink' : 'bg-[#8a7350] text-[#f3e6c9] hover:bg-[#9b8259]'
               } ${tab.fromEnvelope ? 'border-t-2 border-red-700' : ''}`}
             >
@@ -110,7 +119,7 @@ export function DeskView() {
       </nav>
 
       {/* Folder body */}
-      <div className="mx-2 mb-2 min-h-0 flex-1 overflow-y-auto rounded-b-md rounded-tr-md border-t-4 border-[#d9c49b] bg-black/25 px-3 py-8 scrollbar-thin sm:px-8">
+      <div className="mb-[env(safe-area-inset-bottom)] min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-b-md rounded-tr-md border-t-4 border-[#d9c49b] bg-black/25 px-2 py-5 scrollbar-thin sm:mx-2 sm:mb-2 sm:px-8 sm:py-8">
         {currentDoc && <DocumentPaper key={currentDoc.id} doc={currentDoc} />}
         {currentEnvelope && <EnvelopeView envelope={currentEnvelope} />}
         {!currentDoc && !currentEnvelope && <p className="text-center text-stone-500">The folder is empty.</p>}

@@ -1,5 +1,6 @@
 import { Handshake, Info, Pin, Sparkles, TriangleAlert, X } from 'lucide-react'
 import { useEffect } from 'react'
+import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useGameStore } from '../../store/gameStore'
 import type { Toast, ToastTone } from '../../types/game'
 
@@ -12,9 +13,11 @@ const TONES: Record<ToastTone, { icon: typeof Pin; ring: string; iconColor: stri
 }
 
 export function Toasts() {
-  const toasts = useGameStore((s) => s.toasts)
+  const all = useGameStore((s) => s.toasts)
+  // A phone has room for one notification at a time.
+  const toasts = useIsMobile() ? all.slice(-1) : all
   return (
-    <div className="pointer-events-none fixed right-4 bottom-16 z-[60] flex w-80 flex-col items-stretch gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] z-[60] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-16 sm:w-80" aria-live="polite">
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} />
       ))}
@@ -34,7 +37,7 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
-      className={`pointer-events-auto flex items-start gap-3 rounded-lg bg-noir-850/95 px-3.5 py-3 shadow-2xl ring-1 backdrop-blur animate-toast-in ${tone.ring}`}
+      className={`pointer-events-auto flex items-start gap-3 rounded-lg bg-noir-850/95 px-3 py-2 shadow-2xl ring-1 backdrop-blur animate-toast-in sm:px-3.5 sm:py-3 ${tone.ring}`}
     >
       <Icon className={`mt-0.5 size-4 shrink-0 ${tone.iconColor}`} />
       <div className="min-w-0 flex-1">

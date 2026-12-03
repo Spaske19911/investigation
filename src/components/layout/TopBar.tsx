@@ -1,6 +1,20 @@
-import { BookOpen, Columns2, FileText, FolderOpen, Gavel, LayoutDashboard, RotateCcw, Spline, Stamp, Volume2, VolumeX } from 'lucide-react'
-import type { ReactNode } from 'react'
+import {
+  BookOpen,
+  Columns2,
+  EllipsisVertical,
+  FileText,
+  FolderOpen,
+  Gavel,
+  LayoutDashboard,
+  RotateCcw,
+  Spline,
+  Stamp,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { resolveDifficulty } from '../../engine/difficulty'
+import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useAudioStore } from '../../store/audioStore'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
@@ -16,7 +30,7 @@ const VIEWS: { id: WorkspaceView; label: string; icon: typeof FileText }[] = [
 export function TopBar() {
   const scenario = useScenario()
   const progress = useProgress()
-  const view = useGameStore((s) => s.view)
+  const savedView = useGameStore((s) => s.view)
   const setView = useGameStore((s) => s.setView)
   const setDeductionOpen = useGameStore((s) => s.setDeductionOpen)
   const setBriefingOpen = useGameStore((s) => s.setBriefingOpen)
@@ -24,43 +38,57 @@ export function TopBar() {
   const resetCase = useGameStore((s) => s.resetCase)
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
+  const isMobile = useIsMobile()
+  // Same rule as App: no split view on a phone.
+  const view = isMobile && savedView === 'split' ? 'desk' : savedView
+  const views = isMobile ? VIEWS.filter((v) => v.id !== 'split') : VIEWS
 
   const found = progress.extractionOrder.length
+  const confirmReset = () =>
+    window.confirm('Reset this case? All pinned clues, strings and unlocks will be lost.') && resetCase()
+
+  const actions: MenuAction[] = [
+    { label: muted ? 'Unmute music' : 'Mute music', icon: muted ? VolumeX : Volume2, onClick: toggleMuted, pressed: muted },
+    { label: 'Case library', icon: FolderOpen, onClick: () => setLibraryOpen(true) },
+    { label: 'Case briefing', icon: BookOpen, onClick: () => setBriefingOpen(true) },
+    { label: 'Reset case', icon: RotateCcw, onClick: confirmReset },
+  ]
 
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center gap-4 border-b border-white/5 bg-noir-900 px-4 shadow-[0_6px_20px_rgb(0_0_0/0.5)]">
+    <header className="relative z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-white/5 bg-noir-900 px-2 pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_rgb(0_0_0/0.5)] sm:gap-4 sm:px-4">
       {/* Case title */}
       <button
         type="button"
         onClick={() => setLibraryOpen(true)}
         title="Case library"
-        className="-ml-1.5 flex min-w-0 items-center gap-3 rounded-md px-1.5 py-1 text-left transition hover:bg-white/5"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1.5 py-1 text-left transition hover:bg-white/5 md:flex-none"
       >
-        <div className="flex size-8 shrink-0 items-center justify-center rounded bg-pin/15 text-pin ring-1 ring-pin/40">
+        <div className="hidden size-8 shrink-0 items-center justify-center rounded bg-pin/15 text-pin ring-1 ring-pin/40 sm:flex">
           <Spline className="size-4" />
         </div>
         <div className="min-w-0 leading-tight">
-          <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.25em] text-stone-500 uppercase">
-            Noir Casefiles · Ep. {scenario.episode}
+          <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.25em] whitespace-nowrap text-stone-500 uppercase">
+            <span className="hidden sm:inline">Noir Casefiles ·</span> Ep. {scenario.episode}
             <DifficultyMeter level={resolveDifficulty(scenario)} inferred={scenario.difficulty === undefined} variant="compact" />
           </div>
-          <div className="truncate font-typewriter text-[17px] text-stone-100">{scenario.title}</div>
+          <div className="truncate font-typewriter text-[15px] text-stone-100 sm:text-[17px]">{scenario.title}</div>
         </div>
       </button>
 
       {/* View switch */}
-      <nav className="mx-auto flex rounded-lg bg-black/40 p-1 ring-1 ring-white/5" aria-label="Workspace view">
-        {VIEWS.map(({ id, label, icon: Icon }) => (
+      <nav className="flex shrink-0 rounded-lg bg-black/40 p-1 ring-1 ring-white/5 md:mx-auto" aria-label="Workspace view">
+        {views.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => setView(id)}
             aria-pressed={view === id}
-            className={`relative flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+            aria-label={label}
+            className={`relative flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition sm:px-3 ${
               view === id ? 'bg-noir-700 text-white shadow' : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            <Icon className="size-3.5" />
+            <Icon className="size-4 sm:size-3.5" />
             <span className="hidden sm:inline">{label}</span>
             {id === 'board' && found > 0 && (
               <span key={found} className="rounded-full bg-pin px-1.5 text-[10px] font-bold text-white tabular-nums animate-pop-in">
@@ -72,7 +100,7 @@ export function TopBar() {
       </nav>
 
       {/* Stats & actions */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <div className="mr-2 hidden items-center gap-4 font-mono text-xs text-stone-400 lg:flex">
           <span>
             Clues <span className="text-stone-100">{found}</span>/{scenario.clues.length}
@@ -81,35 +109,81 @@ export function TopBar() {
             Strings <span className="text-stone-100">{progress.connections.length}</span>
           </span>
         </div>
-        <IconButton label={muted ? 'Unmute music' : 'Mute music'} onClick={toggleMuted} pressed={muted}>
-          {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-        </IconButton>
-        <IconButton label="Case library" onClick={() => setLibraryOpen(true)}>
-          <FolderOpen className="size-4" />
-        </IconButton>
-        <IconButton label="Case briefing" onClick={() => setBriefingOpen(true)}>
-          <BookOpen className="size-4" />
-        </IconButton>
-        <IconButton
-          label="Reset case"
-          onClick={() => window.confirm('Reset this case? All pinned clues, strings and unlocks will be lost.') && resetCase()}
-        >
-          <RotateCcw className="size-4" />
-        </IconButton>
+        <div className="hidden items-center gap-1.5 md:flex">
+          {actions.map(({ label, icon: Icon, onClick, pressed }) => (
+            <IconButton key={label} label={label} onClick={onClick} pressed={pressed}>
+              <Icon className="size-4" />
+            </IconButton>
+          ))}
+        </div>
         <button
           type="button"
           onClick={() => setDeductionOpen(true)}
-          className={`ml-1 flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold shadow transition ${
+          aria-label={progress.solved ? 'Case Closed' : 'Solve Case'}
+          className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold shadow transition sm:ml-1 sm:px-4 ${
             progress.solved
               ? 'bg-emerald-900/60 text-emerald-200 ring-1 ring-emerald-500/40 hover:bg-emerald-900'
               : 'bg-brass text-noir-950 hover:bg-brass-bright'
           }`}
         >
           {progress.solved ? <Stamp className="size-4" /> : <Gavel className="size-4" />}
-          {progress.solved ? 'Case Closed' : 'Solve Case'}
+          <span className="hidden sm:inline">{progress.solved ? 'Case Closed' : 'Solve Case'}</span>
         </button>
+        <MoreMenu actions={actions} />
       </div>
     </header>
+  )
+}
+
+interface MenuAction {
+  label: string
+  icon: typeof FileText
+  onClick: () => void
+  pressed?: boolean
+}
+
+/** Phones: the secondary actions live behind a ⋮ button. */
+function MoreMenu({ actions }: { actions: MenuAction[] }) {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  return (
+    <div className="relative md:hidden">
+      <IconButton label="Menu" onClick={() => setOpen((o) => !o)} pressed={open}>
+        <EllipsisVertical className="size-5" />
+      </IconButton>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onPointerDown={() => setOpen(false)} />
+          <div
+            role="menu"
+            className="absolute top-11 right-0 z-40 w-52 overflow-hidden rounded-lg border border-white/10 bg-noir-850 py-1 shadow-2xl animate-pop-in"
+          >
+            {actions.map(({ label, icon: Icon, onClick }) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  onClick()
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-stone-200 hover:bg-white/5"
+              >
+                <Icon className="size-4 text-stone-400" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 

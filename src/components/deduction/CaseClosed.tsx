@@ -46,7 +46,7 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
   ]
 
   return (
-    <div className="paper paper-cream relative overflow-hidden rounded-sm px-8 py-10 sm:px-12">
+    <div className="paper paper-cream relative overflow-hidden rounded-sm px-5 py-8 sm:py-10 sm:px-12">
       <div
         className={`pointer-events-none absolute top-7 right-16 animate-stamp rounded-sm border-[4px] px-3 py-0.5 font-typewriter text-2xl tracking-[0.2em] uppercase opacity-85 mix-blend-multiply ${
           solvedByPlayer ? 'border-red-700 text-red-700' : 'border-sky-900 text-sky-900'

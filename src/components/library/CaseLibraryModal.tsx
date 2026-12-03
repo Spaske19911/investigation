@@ -117,7 +117,7 @@ export function CaseLibraryModal() {
 
   return (
     <Modal open={open} onClose={() => setOpen(false)} label="Case library" width="max-w-4xl">
-      <div className="paper paper-cream rounded-sm px-8 py-9 sm:px-10">
+      <div className="paper paper-cream rounded-sm px-5 py-7 sm:py-9 sm:px-10">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink/60 pb-4">
           <div>
             <div className="flex items-center gap-2 text-[11px] tracking-[0.22em] text-ink-soft uppercase">

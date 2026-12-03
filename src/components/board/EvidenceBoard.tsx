@@ -1,18 +1,22 @@
 import { Pin, Spline } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { fitViewport, screenToWorld, zoomAt } from '../../engine/layout'
+import { CARD_HEIGHT, CARD_WIDTH, MAX_ZOOM, MIN_ZOOM, fitViewport, screenToWorld, zoomAt } from '../../engine/layout'
 import { insightPairKeys } from '../../engine/rules'
 import { getClue, getDocument, getSuspect } from '../../engine/scenario'
 import { selectProgress, useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
-import type { Point } from '../../types/game'
+import type { Point, Viewport } from '../../types/game'
 import type { ClueCategory } from '../../types/scenario'
 import { BoardControls } from './BoardControls'
 import { BoardFilterBar } from './BoardFilterBar'
 import { ClueCard } from './ClueCard'
+import { gesture } from './gesture'
 import { StringLayer } from './StringLayer'
 
 const NO_BADGES: string[] = []
+
+/** Cards on the board the last time it was shown, per case: new ones may need framing. */
+const seenCardCount: Record<string, number> = {}
 
 /** Case- and diacritic-insensitive text for search. */
 const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
@@ -121,6 +125,78 @@ export function EvidenceBoard() {
     return () => el.removeEventListener('wheel', onWheel)
   }, [setViewport])
 
+  /* Touch: two fingers pinch-zoom around their midpoint and pan as they move. */
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    let start: { dist: number; mid: Point; vp: Viewport } | null = null
+    const measure = (t: TouchList) => {
+      const rect = el.getBoundingClientRect()
+      const [a, b] = [t[0], t[1]]
+      return {
+        dist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+        mid: { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top },
+      }
+    }
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return
+      e.preventDefault()
+      start = { ...measure(e.touches), vp: getViewport() }
+      gesture.pinching = true
+      pan.current = null // the first finger stops panning
+      setIsPanning(false)
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!start || e.touches.length !== 2) return
+      e.preventDefault()
+      const { dist, mid } = measure(e.touches)
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (start.vp.zoom * dist) / start.dist))
+      // Keep the world point that was under the fingers under them.
+      const wx = (start.mid.x - start.vp.x) / start.vp.zoom
+      const wy = (start.mid.y - start.vp.y) / start.vp.zoom
+      setViewport({ zoom, x: mid.x - wx * zoom, y: mid.y - wy * zoom })
+    }
+    const onEnd = (e: TouchEvent) => {
+      if (start && e.touches.length < 2) {
+        start = null
+        gesture.pinching = false
+      }
+    }
+    const opts = { passive: false, capture: true } as const
+    el.addEventListener('touchstart', onStart, opts)
+    el.addEventListener('touchmove', onMove, opts)
+    el.addEventListener('touchend', onEnd, opts)
+    el.addEventListener('touchcancel', onEnd, opts)
+    return () => {
+      el.removeEventListener('touchstart', onStart, opts)
+      el.removeEventListener('touchmove', onMove, opts)
+      el.removeEventListener('touchend', onEnd, opts)
+      el.removeEventListener('touchcancel', onEnd, opts)
+    }
+  }, [setViewport])
+
+  /*
+   * Opening the board after pinning clues elsewhere (e.g. from the desk on a phone):
+   * if a new card isn't fully in view, frame them all. Your own pan/zoom is left
+   * alone when nothing new was pinned.
+   */
+  const scenarioId = scenario.id
+  useEffect(() => {
+    const el = containerRef.current
+    const { cards: all, viewport: vp } = selectProgress(useGameStore.getState())
+    const list = Object.values(all)
+    const seen = seenCardCount[scenarioId]
+    seenCardCount[scenarioId] = list.length
+    if (!el || list.length === 0 || (seen !== undefined && list.length <= seen)) return
+    const { width, height } = el.getBoundingClientRect()
+    const hidden = list.some((c) => {
+      const x = vp.x + c.x * vp.zoom
+      const y = vp.y + c.y * vp.zoom
+      return x < 0 || y < 0 || x + CARD_WIDTH * vp.zoom > width || y + CARD_HEIGHT * vp.zoom > height
+    })
+    if (hidden) setViewport(fitViewport(list, { width, height }, width < 500 ? 24 : 80))
+  }, [setViewport, scenarioId])
+
   /* Keyboard: Esc cancels, Delete cuts the selected string. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -148,6 +224,7 @@ export function EvidenceBoard() {
   }
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (gesture.pinching) return
     if (pendingFrom) setCursor({ from: pendingFrom, point: screenToWorld(localPoint(e.clientX, e.clientY), getViewport()) })
     const p = pan.current
     if (!p || p.pointerId !== e.pointerId) return
@@ -246,10 +323,12 @@ export function EvidenceBoard() {
       {cardList.length > 0 && <BoardFilterBar counts={categoryCounts} matches={matchCount} />}
 
       {pendingClue && (
-        <div className="pointer-events-none absolute bottom-16 left-1/2 z-[9500] flex -translate-x-1/2 items-center gap-2 rounded-full border border-red-500/40 bg-red-950/90 px-4 py-1.5 text-xs text-red-100 shadow-lg animate-toast-in">
-          <Spline className="size-3.5" />
-          Tying string from <span className="font-typewriter">“{pendingClue.label}”</span>: click another card.
-          <kbd className="rounded bg-black/40 px-1.5 font-mono text-[10px]">Esc</kbd>
+        <div className="pointer-events-none absolute bottom-16 left-1/2 z-[9500] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-red-500/40 bg-red-950/90 px-4 py-1.5 text-xs text-red-100 shadow-lg animate-toast-in sm:rounded-full">
+          <Spline className="size-3.5 shrink-0" />
+          <span>
+            Tying string from <span className="font-typewriter">“{pendingClue.label}”</span>: tap another card.
+          </span>
+          <kbd className="hidden rounded bg-black/40 px-1.5 font-mono text-[10px] sm:inline">Esc</kbd>
         </div>
       )}
 
@@ -259,8 +338,8 @@ export function EvidenceBoard() {
             <Pin className="mx-auto size-10 text-pin/70" />
             <p className="mt-4 font-typewriter text-xl text-stone-300">The board is bare.</p>
             <p className="mt-2 text-sm leading-relaxed text-stone-500">
-              Click the <span className="rounded bg-amber-300/70 px-1 text-ink">highlighted phrases</span> in the case
-              documents to pin them here. Then click a card’s red pin and another card to tie them with string.
+              Tap the <span className="rounded bg-amber-300/70 px-1 text-ink">highlighted phrases</span> in the case
+              documents to pin them here. Then tap a card’s red pin and another card to tie them with string.
             </p>
           </div>
         </div>
@@ -270,7 +349,7 @@ export function EvidenceBoard() {
         zoom={viewport.zoom}
         onZoomIn={() => zoomBy(1.2)}
         onZoomOut={() => zoomBy(1 / 1.2)}
-        onFit={() => setViewport(fitViewport(cardList, size()))}
+        onFit={() => setViewport(fitViewport(cardList, size(), size().width < 500 ? 24 : 80))}
         onArrange={arrangeCards}
         disabled={cardList.length === 0}
       />

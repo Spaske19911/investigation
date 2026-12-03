@@ -28,7 +28,7 @@ function ControlButton({ label, onClick, disabled, children }: { label: string; 
 export function BoardControls({ zoom, onZoomIn, onZoomOut, onFit, onArrange, disabled }: Props) {
   return (
     <div
-      className="absolute right-4 bottom-4 z-[9500] flex items-center overflow-hidden rounded-lg border border-white/10 bg-noir-900/90 shadow-xl backdrop-blur"
+      className="absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[9500] sm:right-4 flex items-center overflow-hidden rounded-lg border border-white/10 bg-noir-900/90 shadow-xl backdrop-blur"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <ControlButton label="Zoom out" onClick={onZoomOut}>
