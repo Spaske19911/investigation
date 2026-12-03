@@ -86,7 +86,8 @@ export interface BoardFilter {
 }
 
 /** Where a case in the library came from. */
-export type CaseOrigin = 'builtin' | 'file' | 'imported'
+/** server = stored on the case server (VITE_API_URL), shared by every device. */
+export type CaseOrigin = 'builtin' | 'file' | 'server' | 'imported'
 
 export interface LibraryEntry {
   scenario: Scenario

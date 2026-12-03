@@ -185,6 +185,23 @@ These fields are optional too. Older cases are unaffected.
   - easy 3, medium 5, hard 7, one higher with an accomplice, marathon 9;
   - override it with `npm run case:generate -- --level 8`.
 
+## Online case library (optional)
+
+The separate project `noir-casefiles-backend` stores cases on a server, so every
+computer and phone sees the same library. To connect the game, set
+`VITE_API_URL` to the server's address: in `.env` for `npm run dev`
+(`http://localhost:8787`), or in the Vercel project's Environment Variables
+(then redeploy). The server's `CORS_ORIGINS` must include the game's address.
+
+- Online cases show an **Online** badge. A copy stays on the device, so they
+  still open when the server can't be reached.
+- **Import case** saves to the server. That needs the admin key (the server's
+  `ADMIN_TOKEN`), entered once per device and kept only in that browser.
+  Without the key, an imported case stays on that device only.
+- With the key, cases kept on this device get an upload button, and online cases
+  get a delete button. A deleted case disappears for everyone.
+- Without `VITE_API_URL`, the game works as before.
+
 ## Controls
 
 - Click a highlighted phrase to pin it as a clue card. Clicking it again won't

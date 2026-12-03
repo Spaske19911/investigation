@@ -3,6 +3,15 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { BUILTIN_SCENARIOS, DEFAULT_SCENARIO_ID, loadFileScenarios } from '../data/scenarios'
 import { caseDb, type StoredCase } from '../db/caseDb'
 import { writeCaseFile, type SaveToProjectResult } from '../db/projectFiles'
+import {
+  HAS_SERVER,
+  deleteServerCase,
+  fetchServerCases,
+  readServerCache,
+  saveServerCase,
+  writeServerCache,
+  type ServerSaveResult,
+} from '../db/serverApi'
 
 export interface SaveToProjectOptions {
   /** Open the case once the page has reloaded with the new file. */
@@ -39,6 +48,30 @@ export const FILE_CASE_PROBLEMS = fileCases.problems
 const initialLibrary: Record<ScenarioId, LibraryEntry> = {}
 for (const scenario of fileCases.scenarios) initialLibrary[scenario.id] = { scenario, origin: 'file' }
 for (const scenario of BUILTIN_SCENARIOS) initialLibrary[scenario.id] = { scenario, origin: 'builtin' }
+
+/**
+ * Puts the server's cases into the library. Online cases replace project-file
+ * and imported cases with the same id (the server is the shared copy), never
+ * built-in ones. Online cases that are gone from the server are removed.
+ */
+function mergeServerCases(current: Record<ScenarioId, LibraryEntry>, raw: unknown[]): Record<ScenarioId, LibraryEntry> {
+  const library = { ...current }
+  for (const [id, entry] of Object.entries(library)) {
+    if (entry.origin !== 'server') continue
+    if (initialLibrary[id]) library[id] = initialLibrary[id]
+    else delete library[id]
+  }
+  for (const item of raw) {
+    const result = parseScenario(item)
+    if (!result.ok) {
+      console.warn(`[server] Skipping invalid online case "${(item as Scenario)?.id}":`, result.errors)
+      continue
+    }
+    if (library[result.scenario.id]?.origin === 'builtin') continue
+    library[result.scenario.id] = { scenario: result.scenario, origin: 'server' }
+  }
+  return library
+}
 
 export function createEmptyProgress(): CaseProgress {
   return {
@@ -84,6 +117,10 @@ export interface GameState {
 
   /* case library */
   initLibrary: () => Promise<void>
+  /** Loads the case server's library (no-op without VITE_API_URL). */
+  refreshServerCases: () => Promise<void>
+  /** Saves to the case server, so every device gets the case. Needs the admin key. */
+  saveCaseToServer: (scenario: Scenario, overwrite?: boolean, options?: { play?: boolean }) => Promise<ServerSaveResult>
   /** Saves to IndexedDB. Throws if the id belongs to a built-in or project-file case. */
   importCase: (scenario: Scenario) => Promise<'added' | 'replaced'>
   deleteCase: (id: ScenarioId) => Promise<void>
@@ -213,12 +250,55 @@ export const useGameStore = create<GameState>()(
             if (existing && existing.origin !== 'imported') continue // shadowed by a shipped case
             library[result.scenario.id] = { scenario: result.scenario, origin: 'imported', addedAt: stored.addedAt }
           }
+          // Online cases from the last visit, so they open instantly and offline; refreshed below.
+          Object.assign(library, mergeServerCases(library, readServerCache()))
           // A case just saved with "Add & play" opens once its file has loaded.
           const pending = sessionStorage.getItem(PLAY_AFTER_RELOAD)
           sessionStorage.removeItem(PLAY_AFTER_RELOAD)
           const wanted = pending && library[pending] ? pending : get().activeScenarioId
           const activeScenarioId = library[wanted] ? wanted : DEFAULT_SCENARIO_ID
           set({ library, libraryReady: true, activeScenarioId })
+          void get().refreshServerCases()
+        },
+
+        refreshServerCases: async () => {
+          if (!HAS_SERVER) return
+          let raw: unknown[]
+          try {
+            raw = await fetchServerCases()
+          } catch (e) {
+            console.warn('[server] Could not load online cases; using the offline copy.', e)
+            return
+          }
+          writeServerCache(raw)
+          set((s) => {
+            const library = mergeServerCases(s.library, raw)
+            // The case being played was deleted on the server.
+            return library[s.activeScenarioId] ? { library } : { library, ...SESSION_RESET, activeScenarioId: DEFAULT_SCENARIO_ID }
+          })
+        },
+
+        saveCaseToServer: async (scenario, overwrite = false, options = {}) => {
+          const entry = get().library[scenario.id]
+          if (entry?.origin === 'builtin') {
+            return { ok: false, error: `"${scenario.id}" belongs to a built-in case. Change the case id first.` }
+          }
+          const result = await saveServerCase(scenario, overwrite)
+          if (!result.ok) return result
+          // The server copy is now the one that counts; drop a device-only copy.
+          if (entry?.origin === 'imported') await caseDb.remove(scenario.id).catch(() => {})
+          writeServerCache([...readServerCache().filter((c) => (c as Scenario)?.id !== scenario.id), scenario])
+          set((s) => {
+            // A replaced case may have different clues: its old progress is no longer valid.
+            const { [scenario.id]: _stale, ...progress } = s.progress
+            void _stale
+            return {
+              library: { ...s.library, [scenario.id]: { scenario, origin: 'server', addedAt: Date.now() } },
+              progress: entry ? progress : s.progress,
+            }
+          })
+          if (options.play) get().playCase(scenario.id)
+          return result
         },
 
         importCase: async (scenario) => {
@@ -240,8 +320,14 @@ export const useGameStore = create<GameState>()(
         },
 
         deleteCase: async (id) => {
-          if (get().library[id]?.origin !== 'imported') return
-          await caseDb.remove(id)
+          const origin = get().library[id]?.origin
+          if (origin === 'server') {
+            const result = await deleteServerCase(id)
+            if (!result.ok) throw new Error(result.error)
+            writeServerCache(readServerCache().filter((c) => (c as Scenario)?.id !== id))
+          } else if (origin === 'imported') {
+            await caseDb.remove(id)
+          } else return
           // Keep the library open; just move off the deleted case.
           if (get().activeScenarioId === id) set({ ...SESSION_RESET, activeScenarioId: DEFAULT_SCENARIO_ID })
           set((s) => {
@@ -249,6 +335,8 @@ export const useGameStore = create<GameState>()(
             const { [id]: _progress, ...progress } = s.progress
             void _entry
             void _progress
+            // A project file with the same id was hidden behind the online copy.
+            if (initialLibrary[id]) library[id] = initialLibrary[id]
             return { library, progress }
           })
         },

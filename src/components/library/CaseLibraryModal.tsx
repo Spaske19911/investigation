@@ -2,10 +2,13 @@ import {
   ArrowDownWideNarrow,
   Check,
   ClipboardCopy,
+  CloudUpload,
   Download,
   FileUp,
   FolderInput,
   FolderOpen,
+  Globe,
+  KeyRound,
   Play,
   Sparkles,
   Trash2,
@@ -20,6 +23,7 @@ import {
   type DifficultyFilter,
 } from '../../engine/difficulty'
 import { CAN_SAVE_TO_PROJECT } from '../../db/projectFiles'
+import { HAS_SERVER, getAdminToken, setAdminToken } from '../../db/serverApi'
 import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from '../../schema/geminiPrompt'
 import { parseScenario, type ParseResult } from '../../schema/parseScenario'
 import { useGameStore } from '../../store/gameStore'
@@ -84,10 +88,87 @@ function SaveStatus({ state }: { state: SaveState }) {
   return null
 }
 
+type OnlineState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'saved' } | { kind: 'error'; message: string; needsKey?: boolean }
+
+/** Saves a case to the case server, asking before it replaces one. */
+function useSaveOnline() {
+  const saveCaseToServer = useGameStore((s) => s.saveCaseToServer)
+  const [state, setState] = useState<OnlineState>({ kind: 'idle' })
+  const save = async (scenario: Scenario, options?: { play?: boolean }): Promise<boolean> => {
+    setState({ kind: 'busy' })
+    let result = await saveCaseToServer(scenario, false, options)
+    if (!result.ok && result.exists) {
+      if (!window.confirm(`${result.error}\nReplace it for everyone? Progress on that case will be reset.`)) {
+        setState({ kind: 'idle' })
+        return false
+      }
+      result = await saveCaseToServer(scenario, true, options)
+    }
+    if (!result.ok && result.unauthorized) setAdminToken('')
+    setState(
+      result.ok
+        ? { kind: 'saved' }
+        : { kind: 'error', message: [result.error, ...(result.details ?? [])].join(' '), needsKey: result.unauthorized },
+    )
+    return result.ok
+  }
+  return { state, save }
+}
+
+function OnlineStatus({ state }: { state: OnlineState }) {
+  if (state.kind === 'saved') return <p className="mt-2 text-xs text-emerald-900">Saved online: the case is now on every device.</p>
+  if (state.kind === 'error') return <p className="mt-2 text-xs text-red-800">{state.message}</p>
+  return null
+}
+
+/** The admin key unlocks saving to the case server. It stays in this browser only. */
+function AdminKeyField({ hasKey, onChange }: { hasKey: boolean; onChange: () => void }) {
+  const [changing, setChanging] = useState(false)
+  const [value, setValue] = useState('')
+  const setEditing = setChanging
+  if (hasKey && !changing)
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-ink-soft">
+        <KeyRound className="size-3.5" /> Admin key saved on this device ·{' '}
+        <button type="button" className="underline underline-offset-2 hover:text-ink" onClick={() => setEditing(true)}>
+          change
+        </button>
+      </p>
+    )
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!value.trim()) return
+        setAdminToken(value)
+        setValue('')
+        setEditing(false)
+        onChange()
+      }}
+    >
+      <KeyRound className="size-3.5 text-ink-soft" />
+      <input
+        type="password"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Admin key (ADMIN_TOKEN)"
+        autoComplete="off"
+        aria-label="Admin key"
+        className="w-52 rounded-sm border border-ink/30 bg-white/60 px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
+      />
+      <button type="submit" className="rounded border border-ink/30 px-2.5 py-1 text-xs text-ink hover:bg-black/5">
+        Save key
+      </button>
+    </form>
+  )
+}
+
 const ORIGIN_LABEL: Record<CaseOrigin, string> = {
   builtin: 'Built-in',
   file: 'Project file',
-  imported: 'Imported',
+  server: 'Online',
+  imported: HAS_SERVER ? 'This device' : 'Imported',
 }
 
 export function CaseLibraryModal() {
@@ -227,6 +308,8 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
   const deleteCase = useGameStore((s) => s.deleteCase)
   const isActive = activeId === scenario.id
   const project = useSaveToProject()
+  const online = useSaveOnline()
+  const canWriteOnline = HAS_SERVER && Boolean(getAdminToken())
 
   const status = progress?.solved
     ? 'Solved'
@@ -240,7 +323,10 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
     <li className={`flex flex-col rounded-sm border bg-white/35 p-4 ${isActive ? 'border-red-800/70 ring-1 ring-red-800/40' : 'border-ink/20'}`}>
       <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-ink-soft uppercase">
         Episode {scenario.episode}
-        <span className="rounded-sm bg-ink/10 px-1.5 py-px tracking-wider">{ORIGIN_LABEL[origin]}</span>
+        <span className="flex items-center gap-1 rounded-sm bg-ink/10 px-1.5 py-px tracking-wider">
+          {origin === 'server' && <Globe className="size-3" />}
+          {ORIGIN_LABEL[origin]}
+        </span>
         <span className={`ml-auto ${progress?.solved ? 'text-emerald-800' : ''}`}>{status}</span>
       </div>
       <h3 className="mt-1.5 font-typewriter text-xl leading-tight text-ink">{scenario.title}</h3>
@@ -260,7 +346,19 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
         <button type="button" onClick={exportJson} title="Download as JSON" className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink">
           <Download className="size-4" />
         </button>
-        {origin === 'imported' && CAN_SAVE_TO_PROJECT && (
+        {origin === 'imported' && canWriteOnline && (
+          <button
+            type="button"
+            title="Upload to the case server, so every device gets it"
+            aria-label="Save online"
+            disabled={online.state.kind === 'busy'}
+            onClick={() => void online.save(scenario)}
+            className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink disabled:opacity-40"
+          >
+            <CloudUpload className="size-4" />
+          </button>
+        )}
+        {origin === 'imported' && CAN_SAVE_TO_PROJECT && !HAS_SERVER && (
           <button
             type="button"
             title="Save to the project folder (src/data/scenarios/generated/), so it ships with the next deploy"
@@ -272,11 +370,17 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
             <FolderInput className="size-4" />
           </button>
         )}
-        {origin === 'imported' && (
+        {(origin === 'imported' || (origin === 'server' && canWriteOnline)) && (
           <button
             type="button"
-            title="Delete from library"
-            onClick={() => window.confirm(`Delete "${scenario.title}" and its progress?`) && void deleteCase(scenario.id)}
+            title={origin === 'server' ? 'Delete from the case server (for everyone)' : 'Delete from library'}
+            onClick={() =>
+              window.confirm(
+                origin === 'server'
+                  ? `Delete "${scenario.title}" from the case server? It disappears on every device.`
+                  : `Delete "${scenario.title}" and its progress?`,
+              ) && void deleteCase(scenario.id).catch((e: Error) => window.alert(e.message))
+            }
             className="rounded p-2 text-ink-soft hover:bg-red-800/10 hover:text-red-800"
           >
             <Trash2 className="size-4" />
@@ -284,6 +388,7 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
         )}
       </div>
       <SaveStatus state={project.state} />
+      <OnlineStatus state={online.state} />
     </li>
   )
 }
@@ -435,6 +540,10 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const project = useSaveToProject()
+  const online = useSaveOnline()
+  const pushToast = useGameStore((s) => s.pushToast)
+  const [hasKey, setHasKey] = useState(() => Boolean(getAdminToken()))
+  const saveOnline = HAS_SERVER && hasKey
 
   const check = (value: string) => {
     setSaveError(null)
@@ -450,12 +559,22 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
     e.target.value = ''
   }
 
-  const save = async (andPlay: boolean) => {
+  const save = async (andPlay: boolean, deviceOnly = false) => {
     if (!result?.ok) return
     const { scenario } = result
+    if (saveOnline && !deviceOnly) {
+      // Case server: the case appears on every device. Replacing asks inside save().
+      if (await online.save(scenario, { play: andPlay })) {
+        pushToast({ tone: 'info', title: 'Saved online', message: `“${scenario.title}” is now on every device.` })
+        setText('')
+        setResult(null)
+        onDone()
+      } else if (!getAdminToken()) setHasKey(false)
+      return
+    }
     if (library[scenario.id]?.origin === 'imported' && !window.confirm(`Replace the imported case "${scenario.title}"? Its progress will be reset.`))
       return
-    if (CAN_SAVE_TO_PROJECT) {
+    if (CAN_SAVE_TO_PROJECT && !HAS_SERVER && !deviceOnly) {
       // Local dev server: every imported case becomes a project file (src/data/scenarios/generated/).
       await project.save(scenario, { play: andPlay, fresh: Boolean(library[scenario.id]) })
       return
@@ -530,16 +649,30 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
 
       {saveError && <p className="mt-2 text-sm text-red-800">{saveError}</p>}
       <SaveStatus state={project.state} />
+      <OnlineStatus state={online.state} />
 
-      <div className="mt-3 flex justify-end gap-2">
-        {CAN_SAVE_TO_PROJECT && (
+      {HAS_SERVER && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-ink/15 bg-white/30 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs text-ink">
+            <Globe className="size-3.5" />
+            {saveOnline ? 'Saved online, for every device.' : 'Enter the admin key to save cases online for every device.'}
+          </p>
+          <AdminKeyField hasKey={hasKey} onChange={() => setHasKey(Boolean(getAdminToken()))} />
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {HAS_SERVER && !saveOnline && (
+          <p className="mr-auto self-center text-xs text-ink-soft">Without the key, the case is kept on this device only.</p>
+        )}
+        {CAN_SAVE_TO_PROJECT && !HAS_SERVER && (
           <p className="mr-auto flex items-center gap-1.5 self-center text-xs text-ink-soft">
             <FolderInput className="size-3.5" /> Saved as a file in <code className="font-mono">src/data/scenarios/generated/</code>
           </p>
         )}
         <button
           type="button"
-          disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
+          disabled={!result?.ok || busy || online.state.kind === 'busy' || project.state.kind === 'busy' || project.state.kind === 'saved'}
           onClick={() => void save(false)}
           className="rounded border border-ink/30 px-4 py-1.5 text-sm text-ink hover:bg-black/5 disabled:opacity-40"
         >
@@ -547,7 +680,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
         </button>
         <button
           type="button"
-          disabled={!result?.ok || busy || project.state.kind === 'busy' || project.state.kind === 'saved'}
+          disabled={!result?.ok || busy || online.state.kind === 'busy' || project.state.kind === 'busy' || project.state.kind === 'saved'}
           onClick={() => void save(true)}
           className="flex items-center gap-1.5 rounded bg-red-800 px-4 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:bg-stone-500"
         >
