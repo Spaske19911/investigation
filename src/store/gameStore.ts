@@ -1,0 +1,438 @@
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { BUILTIN_SCENARIOS, DEFAULT_SCENARIO_ID, loadFileScenarios } from '../data/scenarios'
+import { caseDb, type StoredCase } from '../db/caseDb'
+import { parseScenario } from '../schema/parseScenario'
+import { evaluateDeduction, penaltySeconds, type DeductionResult } from '../engine/deduction'
+import { codeMatches } from '../engine/passcode'
+import { arrangeInGrid, findFreeSpot, fitViewport, rotationFor, visibleCenter } from '../engine/layout'
+import { envelopesUnlockedBy, findNewlyTriggeredRules, pairKey } from '../engine/rules'
+import { getClue } from '../engine/scenario'
+import type {
+  BoardFilter,
+  CaseProgress,
+  DeskSelection,
+  EnvelopeReveal,
+  ExtractResult,
+  LibraryEntry,
+  Size,
+  Toast,
+  Viewport,
+  WorkspaceView,
+} from '../types/game'
+import type { ClueId, DocumentId, QuestionId, Scenario, ScenarioId } from '../types/scenario'
+
+/* Built-in and project-file cases are available synchronously; imported ones load from IndexedDB. */
+const fileCases = loadFileScenarios()
+export const FILE_CASE_PROBLEMS = fileCases.problems
+const initialLibrary: Record<ScenarioId, LibraryEntry> = {}
+for (const scenario of fileCases.scenarios) initialLibrary[scenario.id] = { scenario, origin: 'file' }
+for (const scenario of BUILTIN_SCENARIOS) initialLibrary[scenario.id] = { scenario, origin: 'builtin' }
+
+export function createEmptyProgress(): CaseProgress {
+  return {
+    cards: {},
+    extractionOrder: [],
+    connections: [],
+    unlockedEnvelopeIds: [],
+    triggeredRuleIds: [],
+    readDocumentIds: [],
+    deductionAnswers: {},
+    attempts: 0,
+    strikes: 0,
+    lockedUntil: 0,
+    solved: false,
+    revealed: false,
+    cardNotes: {},
+    briefingSeen: false,
+    viewport: { x: 0, y: 0, zoom: 1 },
+  }
+}
+
+/** Stable fallback so selectors never return a fresh object. */
+export const EMPTY_PROGRESS: CaseProgress = createEmptyProgress()
+
+export interface GameState {
+  /* persisted */
+  activeScenarioId: ScenarioId
+  progress: Record<ScenarioId, CaseProgress>
+  view: WorkspaceView
+
+  /* session-only */
+  library: Record<ScenarioId, LibraryEntry>
+  libraryReady: boolean
+  libraryOpen: boolean
+  deskSelection: DeskSelection | null
+  pendingConnectionFrom: ClueId | null
+  selectedConnectionId: string | null
+  boardSize: Size
+  toasts: Toast[]
+  envelopeReveal: EnvelopeReveal | null
+  deductionOpen: boolean
+  briefingOpen: boolean
+
+  /* case library */
+  initLibrary: () => Promise<void>
+  /** Saves to IndexedDB. Throws if the id belongs to a built-in or project-file case. */
+  importCase: (scenario: Scenario) => Promise<'added' | 'replaced'>
+  deleteCase: (id: ScenarioId) => Promise<void>
+  playCase: (id: ScenarioId) => void
+  setLibraryOpen: (open: boolean) => void
+
+  /* workspace */
+  setView: (view: WorkspaceView) => void
+  selectDeskItem: (selection: DeskSelection) => void
+  markDocumentRead: (id: DocumentId) => void
+
+  /* clues & board */
+  extractClue: (id: ClueId) => ExtractResult
+  removeCard: (id: ClueId) => void
+  moveCard: (id: ClueId, x: number, y: number) => void
+  bringToFront: (id: ClueId) => void
+  arrangeCards: () => void
+  setViewport: (viewport: Viewport) => void
+  setBoardSize: (size: Size) => void
+
+  /* strings */
+  startConnection: (from: ClueId) => void
+  cancelConnection: () => void
+  connectClues: (a: ClueId, b: ClueId) => void
+  selectConnection: (id: string | null) => void
+  removeConnection: (id: string) => void
+  dismissEnvelopeReveal: () => void
+
+  /* deduction */
+  setDeductionOpen: (open: boolean) => void
+  setDeductionAnswer: (questionId: QuestionId, answerId: string) => void
+  /** Null when the report is locked (cooldown, case cold, or already solved). */
+  submitDeduction: () => DeductionResult | null
+  /** Give up: show the solution without marking the case solved. */
+  revealSolution: () => void
+
+  /* envelopes & board extras */
+  /** True if the code opened the envelope. */
+  unlockWithPasscode: (envelopeId: string, input: string) => boolean
+  setCardNote: (clueId: ClueId, note: string) => void
+  boardFilter: BoardFilter
+  setBoardFilter: (filter: Partial<BoardFilter>) => void
+
+  /* misc */
+  setBriefingOpen: (open: boolean) => void
+  markBriefingSeen: () => void
+  pushToast: (toast: Omit<Toast, 'id'>) => void
+  dismissToast: (id: string) => void
+  resetCase: () => void
+}
+
+const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+
+export const selectProgress = (s: Pick<GameState, 'progress' | 'activeScenarioId'>): CaseProgress =>
+  s.progress[s.activeScenarioId] ?? EMPTY_PROGRESS
+
+export const selectScenario = (s: Pick<GameState, 'library' | 'activeScenarioId'>): Scenario =>
+  (s.library[s.activeScenarioId] ?? s.library[DEFAULT_SCENARIO_ID]).scenario
+
+/** Clears per-session UI state when switching cases. */
+const SESSION_RESET = {
+  deskSelection: null,
+  pendingConnectionFrom: null,
+  selectedConnectionId: null,
+  envelopeReveal: null,
+  deductionOpen: false,
+  briefingOpen: false,
+  toasts: [],
+  boardFilter: { query: '', categories: [] },
+} satisfies Partial<GameState>
+
+export const useGameStore = create<GameState>()(
+  persist(
+    (set, get) => {
+      /** Immutable update of the active scenario's progress. */
+      const patch = (recipe: (p: CaseProgress) => Partial<CaseProgress>) =>
+        set((s) => {
+          const current = s.progress[s.activeScenarioId] ?? createEmptyProgress()
+          return { progress: { ...s.progress, [s.activeScenarioId]: { ...current, ...recipe(current) } } }
+        })
+
+      const scenario = () => selectScenario(get())
+      const progress = () => selectProgress(get())
+
+      return {
+        activeScenarioId: DEFAULT_SCENARIO_ID,
+        progress: {},
+        view: 'split',
+
+        library: initialLibrary,
+        libraryReady: false,
+        libraryOpen: false,
+        deskSelection: null,
+        pendingConnectionFrom: null,
+        selectedConnectionId: null,
+        boardFilter: { query: '', categories: [] },
+        boardSize: { width: 1000, height: 700 },
+        toasts: [],
+        envelopeReveal: null,
+        deductionOpen: false,
+        briefingOpen: false,
+
+        /* ---------------- case library ---------------- */
+
+        initLibrary: async () => {
+          let records: unknown[] = []
+          try {
+            records = await caseDb.all()
+          } catch (e) {
+            console.warn('[library] IndexedDB unavailable; imported cases are disabled.', e)
+          }
+          const library = { ...get().library }
+          for (const record of records) {
+            const stored = record as Partial<StoredCase>
+            const result = parseScenario(stored?.scenario)
+            if (!result.ok) {
+              console.warn(`[library] Skipping invalid stored case "${stored?.id}":`, result.errors)
+              continue
+            }
+            const existing = library[result.scenario.id]
+            if (existing && existing.origin !== 'imported') continue // shadowed by a shipped case
+            library[result.scenario.id] = { scenario: result.scenario, origin: 'imported', addedAt: stored.addedAt }
+          }
+          const activeScenarioId = library[get().activeScenarioId] ? get().activeScenarioId : DEFAULT_SCENARIO_ID
+          set({ library, libraryReady: true, activeScenarioId })
+        },
+
+        importCase: async (scenario) => {
+          const existing = get().library[scenario.id]
+          if (existing && existing.origin !== 'imported') {
+            throw new Error(`"${scenario.id}" is already used by a ${existing.origin === 'builtin' ? 'built-in' : 'project-file'} case. Change the case id and import again.`)
+          }
+          await caseDb.put(scenario)
+          set((s) => {
+            // A replaced case may have different clues: its old progress is no longer valid.
+            const { [scenario.id]: _stale, ...progress } = s.progress
+            void _stale
+            return {
+              library: { ...s.library, [scenario.id]: { scenario, origin: 'imported', addedAt: Date.now() } },
+              progress: existing ? progress : s.progress,
+            }
+          })
+          return existing ? 'replaced' : 'added'
+        },
+
+        deleteCase: async (id) => {
+          if (get().library[id]?.origin !== 'imported') return
+          await caseDb.remove(id)
+          // Keep the library open; just move off the deleted case.
+          if (get().activeScenarioId === id) set({ ...SESSION_RESET, activeScenarioId: DEFAULT_SCENARIO_ID })
+          set((s) => {
+            const { [id]: _entry, ...library } = s.library
+            const { [id]: _progress, ...progress } = s.progress
+            void _entry
+            void _progress
+            return { library, progress }
+          })
+        },
+
+        playCase: (id) => {
+          if (!get().library[id]) return
+          set({ ...SESSION_RESET, activeScenarioId: id, libraryOpen: false })
+        },
+
+        setLibraryOpen: (libraryOpen) => set({ libraryOpen, pendingConnectionFrom: null }),
+
+        /* ---------------- workspace ---------------- */
+
+        setView: (view) => set({ view }),
+        selectDeskItem: (deskSelection) => set({ deskSelection }),
+        markDocumentRead: (id) => {
+          if (progress().readDocumentIds.includes(id)) return
+          patch((p) => ({ readDocumentIds: [...p.readDocumentIds, id] }))
+        },
+
+        /* ---------------- clues & board ---------------- */
+
+        extractClue: (id) => {
+          const clue = getClue(scenario(), id)
+          if (!clue) return 'unknown'
+          const p = progress()
+          if (p.cards[id]) {
+            get().pushToast({ tone: 'warning', title: 'Already on the board', message: clue.label })
+            return 'duplicate'
+          }
+          const existing = Object.values(p.cards)
+          const spot = findFreeSpot(existing, visibleCenter(get().boardSize, p.viewport))
+          const z = existing.reduce((m, c) => Math.max(m, c.z), 0) + 1
+          patch((cur) => ({
+            cards: { ...cur.cards, [id]: { clueId: id, ...spot, rotation: rotationFor(id), z } },
+            extractionOrder: [...cur.extractionOrder, id],
+          }))
+          get().pushToast({ tone: 'clue', title: 'Clue pinned to the board', message: clue.label })
+          return 'added'
+        },
+
+        removeCard: (id) => {
+          const { [id]: _removed, ...cards } = progress().cards
+          void _removed
+          patch((p) => {
+            const { [id]: _note, ...cardNotes } = p.cardNotes
+            void _note
+            return {
+              cards,
+              cardNotes,
+              extractionOrder: p.extractionOrder.filter((c) => c !== id),
+              connections: p.connections.filter((c) => c.from !== id && c.to !== id),
+            }
+          })
+          if (get().pendingConnectionFrom === id) set({ pendingConnectionFrom: null })
+        },
+
+        moveCard: (id, x, y) =>
+          patch((p) => (p.cards[id] ? { cards: { ...p.cards, [id]: { ...p.cards[id], x, y } } } : {})),
+
+        bringToFront: (id) => {
+          const p = progress()
+          const card = p.cards[id]
+          if (!card) return
+          const maxZ = Object.values(p.cards).reduce((m, c) => Math.max(m, c.z), 0)
+          if (card.z === maxZ) return
+          patch((cur) => ({ cards: { ...cur.cards, [id]: { ...card, z: maxZ + 1 } } }))
+        },
+
+        arrangeCards: () => {
+          const p = progress()
+          const positions = arrangeInGrid(p.extractionOrder)
+          const cards = { ...p.cards }
+          for (const [id, pos] of Object.entries(positions)) if (cards[id]) cards[id] = { ...cards[id], ...pos }
+          patch(() => ({ cards, viewport: fitViewport(Object.values(cards), get().boardSize) }))
+        },
+
+        setViewport: (viewport) => patch(() => ({ viewport })),
+        setBoardSize: (boardSize) => {
+          const prev = get().boardSize
+          if (prev.width !== boardSize.width || prev.height !== boardSize.height) set({ boardSize })
+        },
+
+        /* ---------------- strings ---------------- */
+
+        startConnection: (from) => set({ pendingConnectionFrom: from, selectedConnectionId: null }),
+        cancelConnection: () => set({ pendingConnectionFrom: null }),
+
+        connectClues: (a, b) => {
+          set({ pendingConnectionFrom: null })
+          if (a === b) return
+          const p = progress()
+          if (!p.cards[a] || !p.cards[b]) return
+          if (p.connections.some((c) => pairKey(c.from, c.to) === pairKey(a, b))) {
+            get().pushToast({ tone: 'warning', title: 'Those clues are already tied together' })
+            return
+          }
+
+          const connections = [...p.connections, { id: uid('str'), from: a, to: b }]
+          const rules = scenario().rules
+          const fired = findNewlyTriggeredRules(rules, connections, p.triggeredRuleIds)
+          const newEnvelopes = envelopesUnlockedBy(fired, p.unlockedEnvelopeIds)
+
+          patch((cur) => ({
+            connections,
+            triggeredRuleIds: [...cur.triggeredRuleIds, ...fired.map((r) => r.id)],
+            unlockedEnvelopeIds: [...cur.unlockedEnvelopeIds, ...newEnvelopes],
+          }))
+
+          for (const rule of fired) {
+            const unlocks = (rule.effects.unlockEnvelopeIds ?? []).filter((id) => newEnvelopes.includes(id))
+            if (unlocks.length > 0) set({ envelopeReveal: { via: 'rule', ruleId: rule.id, envelopeIds: unlocks } })
+            else get().pushToast({ tone: rule.effects.revealTag ? 'conspiracy' : 'insight', title: rule.title, message: rule.message })
+          }
+        },
+
+        selectConnection: (id) => set({ selectedConnectionId: id, pendingConnectionFrom: null }),
+        removeConnection: (id) => {
+          patch((p) => ({ connections: p.connections.filter((c) => c.id !== id) }))
+          set({ selectedConnectionId: null })
+        },
+        dismissEnvelopeReveal: () => set({ envelopeReveal: null }),
+
+        /* ---------------- deduction ---------------- */
+
+        setDeductionOpen: (deductionOpen) => set({ deductionOpen, pendingConnectionFrom: null }),
+        setDeductionAnswer: (questionId, answerId) =>
+          patch((p) => ({ deductionAnswers: { ...p.deductionAnswers, [questionId]: answerId } })),
+        submitDeduction: () => {
+          const p = progress()
+          const { deduction } = scenario()
+          const outOfAttempts = deduction.maxAttempts !== undefined && p.strikes >= deduction.maxAttempts
+          if (p.solved || p.revealed || outOfAttempts || Date.now() < p.lockedUntil) return null
+          const result = evaluateDeduction(deduction, p.deductionAnswers)
+          if (result.unansweredIds.length > 0) return result
+          if (result.solved) {
+            patch((cur) => ({ attempts: cur.attempts + 1, solved: true }))
+          } else {
+            const strikes = p.strikes + 1
+            patch((cur) => ({
+              attempts: cur.attempts + 1,
+              strikes,
+              lockedUntil: Date.now() + penaltySeconds(strikes) * 1000,
+            }))
+          }
+          return result
+        },
+
+        revealSolution: () => patch(() => ({ revealed: true })),
+
+        unlockWithPasscode: (envelopeId, input) => {
+          const envelope = scenario().envelopes.find((e) => e.id === envelopeId)
+          if (!envelope?.passcode || progress().unlockedEnvelopeIds.includes(envelopeId)) return false
+          if (!codeMatches(input, envelope.passcode.code)) return false
+          patch((p) => ({ unlockedEnvelopeIds: [...p.unlockedEnvelopeIds, envelopeId] }))
+          set({ envelopeReveal: { via: 'passcode', envelopeIds: [envelopeId] } })
+          return true
+        },
+
+        setCardNote: (clueId, note) =>
+          patch((p) => {
+            const trimmed = note.trim().slice(0, 80)
+            const { [clueId]: _old, ...rest } = p.cardNotes
+            void _old
+            return { cardNotes: trimmed ? { ...rest, [clueId]: trimmed } : rest }
+          }),
+
+        setBoardFilter: (filter) => set((s) => ({ boardFilter: { ...s.boardFilter, ...filter } })),
+
+        /* ---------------- misc ---------------- */
+
+        setBriefingOpen: (briefingOpen) => set({ briefingOpen }),
+        markBriefingSeen: () => {
+          patch(() => ({ briefingSeen: true }))
+          set({ briefingOpen: false })
+        },
+        pushToast: (toast) => set((s) => ({ toasts: [...s.toasts, { ...toast, id: uid('toast') }].slice(-3) })),
+        dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+
+        resetCase: () => {
+          set((s) => ({
+            ...SESSION_RESET,
+            progress: { ...s.progress, [s.activeScenarioId]: { ...createEmptyProgress(), briefingSeen: true } },
+          }))
+          get().pushToast({ tone: 'info', title: 'Case file reset', message: 'The board is bare again.' })
+        },
+      }
+    },
+    {
+      name: 'noir-casefiles',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ activeScenarioId: s.activeScenarioId, progress: s.progress, view: s.view }),
+      // Fill in fields added after a save was written. Unknown case ids are resolved in initLibrary.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<Pick<GameState, 'activeScenarioId' | 'progress' | 'view'>>
+        const progress: Record<ScenarioId, CaseProgress> = {}
+        for (const [id, p] of Object.entries(saved.progress ?? {})) progress[id] = { ...createEmptyProgress(), ...p }
+        return {
+          ...current,
+          view: saved.view ?? current.view,
+          progress,
+          activeScenarioId: saved.activeScenarioId ?? current.activeScenarioId,
+        }
+      },
+    },
+  ),
+)

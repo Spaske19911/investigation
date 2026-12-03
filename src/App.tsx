@@ -1,0 +1,54 @@
+import { EvidenceBoard } from './components/board/EvidenceBoard'
+import { DeductionModal } from './components/deduction/DeductionModal'
+import { DeskView } from './components/desk/DeskView'
+import { EnvelopeRevealModal } from './components/desk/EnvelopeRevealModal'
+import { BackgroundMusic } from './components/layout/BackgroundMusic'
+import { BriefingModal } from './components/layout/BriefingModal'
+import { Toasts } from './components/layout/Toasts'
+import { TopBar } from './components/layout/TopBar'
+import { CaseLibraryModal } from './components/library/CaseLibraryModal'
+import { useEffect } from 'react'
+import { useGameStore } from './store/gameStore'
+
+export default function App() {
+  const view = useGameStore((s) => s.view)
+  const libraryReady = useGameStore((s) => s.libraryReady)
+  const initLibrary = useGameStore((s) => s.initLibrary)
+
+  useEffect(() => {
+    void initLibrary()
+  }, [initLibrary])
+
+  // Imported cases live in IndexedDB; wait for them so a saved game resumes the right case.
+  if (!libraryReady) {
+    return <div className="flex h-full items-center justify-center font-typewriter text-stone-500">Opening the case files…</div>
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-noir-950">
+      <TopBar />
+      <main className="flex min-h-0 flex-1">
+        {view !== 'board' && (
+          <section
+            className={`min-h-0 min-w-0 ${view === 'split' ? 'w-[46%] min-w-[360px] border-r-2 border-black/60' : 'flex-1'}`}
+            aria-label="Desk"
+          >
+            <DeskView />
+          </section>
+        )}
+        {view !== 'desk' && (
+          <section className="min-h-0 min-w-0 flex-1" aria-label="Evidence board">
+            <EvidenceBoard />
+          </section>
+        )}
+      </main>
+
+      <BackgroundMusic />
+      <Toasts />
+      <EnvelopeRevealModal />
+      <DeductionModal />
+      <BriefingModal />
+      <CaseLibraryModal />
+    </div>
+  )
+}

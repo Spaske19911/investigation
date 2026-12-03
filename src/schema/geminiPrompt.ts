@@ -1,0 +1,235 @@
+import { harborLights } from '../data/scenarios/harborLights'
+import { getDifficultyMeta, promptDifficultyLevel } from '../engine/difficulty'
+import { scenarioJsonSchema } from './scenarioSchema'
+
+/**
+ * Prompt for an LLM to author a new case. Used by the in-app "Copy prompt"
+ * button (Gemini or Claude flavour), by `npm run case:schema` and by
+ * `npm run case:generate` (Gemini API).
+ */
+
+/** Which chat app the copy-paste prompt is tuned for. */
+export type PromptTarget = 'gemini' | 'claude'
+
+export interface CasePromptOptions {
+  /** Free-text brief: setting, era, vibe, twist… */
+  theme?: string
+  episode?: number
+  difficulty?: 'easy' | 'medium' | 'hard'
+  /** Value for the case's `difficulty` field (1–10). Derived from difficulty / accomplice / length when omitted. */
+  level?: number
+  /** Titles already in the library, so the model avoids repeats. */
+  existingTitles?: string[]
+  /** Copy-paste flavour; ignored by the API generator. */
+  target?: PromptTarget
+  /** Design a killer + accomplice case with a 5-question closing report. */
+  accomplice?: boolean
+  /** Language of all player-facing prose, e.g. "English", "Serbian (Latin script)". */
+  language?: string
+  /**
+   * "marathon": a 30–45 minute case: 8–10 documents, 22–30 clues (~40% red
+   * herrings), chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
+   * deduction chains and a strike-limited report. Implies `accomplice`.
+   */
+  length?: 'standard' | 'marathon'
+}
+
+/** Output instructions per target. The API path uses JSON mode, so it gets the strict version. */
+const OUTPUT_FORMAT: Record<PromptTarget | 'api', string> = {
+  api: '- Return only the JSON object. No markdown fences, no commentary.',
+  gemini: '- Return only the JSON object. No markdown fences, no commentary.',
+  claude: `- Before writing JSON, plan the case privately: the true timeline minute by minute, who lies about what, which two clues expose the lie, and what clears the innocent suspect. Check the plan for contradictions.
+- Then reply with exactly one \`\`\`json code block containing the complete case, and nothing after it. Do not create an artifact, do not abbreviate, do not use "…" or placeholders. Every field must be written out in full, even if the reply is long.
+- The JSON must be strictly valid: double quotes, no comments, no trailing commas. Escape double quotes inside strings as \\".`,
+}
+
+const DIFFICULTY: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
+  easy: '4 starting documents, 3 suspects, 8 clues. The key contradiction is fairly direct.',
+  medium: '4–5 starting documents, 3–4 suspects, 9–11 clues, at least two red herrings.',
+  hard: '5–6 starting documents, 4 suspects, 11–13 clues, several red herrings; the contradiction needs careful reading of times and places.',
+}
+
+const ACCOMPLICE_SIZE: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
+  easy: '4 starting documents + 1–2 sealed, 4 suspects, 10–11 clues.',
+  medium: '4 starting documents + 2 sealed (5–6 total), 5 suspects, 12–14 clues, at least two red herrings.',
+  hard: '4–5 starting documents + 2 sealed, 5 suspects, 13–14 clues, several red herrings and one misleading but innocent suspect.',
+}
+
+const ENVELOPES_STANDARD = `- Exactly one sealed envelope ("Part 2") holding 1–2 documents (set their envelopeId). It must contain the clue that answers the MOTIVE.
+- The envelope's unlock rule connects two clues from the STARTING documents (never from inside the envelope) whose contradiction exposes the killer's lie. Put 1–2 logically valid pairs in "anyOf". Set effects.unlockEnvelopeIds to the envelope id. The envelope "hint" nudges toward the contradiction without naming the clues.`
+
+const ENVELOPES_MARATHON = `- Three sealed envelopes that open in sequence (see MARATHON STRUCTURE). Every envelope's "hint" names the kind of contradiction to look for, never the clues.`
+
+const NOTES_STANDARD = `- Notes may point at what is odd, but never state the answer.`
+
+const NOTES_MARATHON = `- DETECTIVE NOTES ARE RAW DATA ONLY. A "note" may state a measured fact: a travel time, a distance, opening hours, a timetable, a weather reading, a lab measurement. It must NEVER compare two facts, NEVER mention a suspect's statement, NEVER contain "?", "!", "but", "yet", "lie", "suspicious", "doesn't add up" or any equivalent in the case language, and NEVER point at who to look at. Wrong: "She said Ashford, yet her car was here!" Right: "Ashford → Harbor Bridge: 90 min by car."
+- The example case's notes are more leading than allowed here. Do not imitate them.`
+
+const MARATHON_SECTION = `
+MARATHON STRUCTURE (30–45 minutes of play). Where this conflicts with sections above, this section wins.
+Size: 8–10 documents in total, 22–30 clues, 5–6 suspects.
+
+Documents: a police report, 2–3 transcripts (several witnesses each), a telecom log WITH a base-station / cell-tower column, a bank-transfer statement, a transport timetable or route table (bus, ferry, toll or train, with times), a receipts bundle (sections with variant "slip"), a forensic report, and an encrypted file or locked device that is opened with a passcode. Spread them across the acts below.
+
+Acts (envelopes, ids env-part2, env-part3, env-part4):
+- Act 1: 4–5 starting documents.
+- Act 2, "env-part2": opened by a rule tying two STARTING clues that expose the killer's first lie. Holds 1–2 documents.
+- Act 3, "env-part3": opened by a rule that needs at least one clue found INSIDE env-part2 (chained). Holds 1–2 documents.
+- Act 4, "env-part4": the encrypted file or locked device. Give it a "passcode": { "prompt": the question on the lock (e.g. "4-digit PIN of the USB stick"), "code": the answer, "hint": a nudge to the right document, without the code }. The code must appear VERBATIM in a document from Act 2 or Act 3 (a safe combination on a receipt, a plate, an account number, a date written as digits). Matching ignores case, spaces, dashes and dots. It may also have an unlock rule as a second route.
+- The motive sits in Act 2 or 3; the hard proof of the accomplice's act sits in Act 3 or 4. The case must not be solvable from Act 1 alone.
+- A rule may use clues from any envelope that opens earlier. Never make an envelope depend on its own contents or on a later envelope (circular).
+
+Three-step deduction chains (at least two in the case). Each step is its own clue in a DIFFERENT document, and only the combination proves anything. Example:
+  1. Document A (telecom log): an anonymous prepaid number calls the victim at 22:14, routed via base station "Dock 7".
+  2. Document B (receipts): the SIM for that number was bought with a loyalty card registered to a suspect.
+  3. Document C (timetable): the last ferry from that suspect's claimed location left before 22:14, so they could not have been there.
+  The rule that rewards this chain uses "allOf" with two pairs (A–B and B–C or A–C).
+
+Red herrings (anti-guessing):
+- About 40% of the clues (9–12) have "isRedHerring": true. They are TRUE facts that lead nowhere: a secret affair, minor tax evasion, an unrelated debt, an alibi detail that checks out, a suspicious purchase with an innocent reason. Mark up red herrings exactly like real clues, with equally strong wording.
+- A red herring is never a correct deduction answer and never part of a rule that opens an envelope. It may appear in an insight rule (effects {}) that resolves it, e.g. "The affair explains the hotel receipt."
+- Suspects (5–6): 1 "killer", 1 "accomplice", 2 "red-herring" (each with a believable secret that makes them look guilty and that the documents eventually explain), and 1–2 "innocent" suspects who are provably cleared by hard evidence. The "cleared" question lists every provably cleared suspect in correctAnswerIds (any one is accepted).
+
+Closing report: set "deduction.maxAttempts": 3.
+
+Output budget: this case is long. Write compact JSON (no indentation, no line breaks inside the object) so it fits in one reply. Never shorten content to save space.`
+
+const DEDUCTION_SOLO = `- Deduction: exactly 4 questions, in this order: "killer" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). The template uses each {{id}} once and reads as a short closing statement.`
+
+const DEDUCTION_ACCOMPLICE = `- Deduction: exactly 5 questions, in this order: "killer" (source suspect), "accomplice" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). killer, accomplice and cleared must have three different correct suspects. The template uses each {{id}} once. Because the player may put any suspect in any blank, word the template so it stays grammatical for any name and gender, e.g. "Killer: {{killer}}. Accomplice who opened the way: {{accomplice}}."`
+
+const ACCOMPLICE_SECTION = `
+ACCOMPLICE DESIGN (this case has one killer AND one accomplice)
+- Exactly one suspect has involvement "killer" (commits the murder on site) and exactly one has involvement "accomplice" (never touches the victim, but makes the crime possible). Everyone else is "innocent" or "red-herring". Set "involvement" on EVERY suspect; the game never shows it to the player.
+- Give the accomplice a concrete, technical job that the killer could not do alone, and say in a document why the killer needed help (e.g. the alarm code was changed and the killer no longer knows it). Good jobs: switching off or falsifying an alarm/access log, providing a false alibi, leaking an access code or key, moving the car, hiding the stolen item, deleting CCTV footage.
+- The accomplice tells their own lie in the starting documents (a statement or an official record they produced). A sealed document holds hard evidence that contradicts it (raw device memory, original log, bank record…).
+- The killer and the accomplice must be provably linked by communication or meeting: calls or messages between them, timed around the accomplice's act (e.g. a call 3 minutes before the alarm goes off and 2 minutes after it comes back on). The link must be shown by matching hard data (a phone number that appears in two documents, a plate, an account name), not by a witness's guess. A witness may hint that the two know each other; they should also deny it.
+- Rules for this case:
+  1. Unlock rule: ties two STARTING clues that expose the KILLER's lie and unlocks the sealed envelope. The envelope holds the motive and the hard evidence of the accomplice's act.
+  2. Conspiracy rule: requires TWO strings in "allOf" (multi-step): the communication clue tied to the clue that identifies the accomplice (e.g. their number), AND the communication clue tied to the sealed evidence of the accomplice's act. effects: { "revealTag": { "clueId": <the communication clue>, "badge": "CONSPIRACY" (in the case language, ≤ 28 characters) } }. Its title announces "Conspiracy confirmed".
+  3. An insight rule (effects {}) exposing the accomplice's falsified statement/record against the sealed evidence.
+  4. An insight rule (effects {}) confirming the cleared suspect's alibi.
+- Both roles must be provable by hard evidence. Never decide them only by motive or character.
+- solution.summary explains how the two divided the work and how they were linked.`
+
+const ACCOMPLICE_EXAMPLE = `Accomplice example (structure only; English placeholder content):
+"suspects": [{"id":"nikola","name":"…","role":"Victim's son","description":"…","involvement":"killer"},{"id":"jelena","name":"…","role":"Alarm-company operator","description":"…","involvement":"accomplice"},{"id":"bora","name":"…","role":"Angry customer","description":"…","involvement":"red-herring"},{"id":"milica","involvement":"innocent", …},{"id":"stevan","involvement":"innocent", …}]
+"rules": [
+ {"id":"r-son-lie","title":"…","message":"…","when":{"anyOf":[["c_son_alibi","c_parking_ticket"]]},"effects":{"unlockEnvelopeIds":["env-part2"]}},
+ {"id":"r-conspiracy","title":"Conspiracy confirmed","message":"…","when":{"allOf":[["c_calls","c_operator_number"],["c_calls","c_panel_memory"]]},"effects":{"revealTag":{"clueId":"c_calls","badge":"CONSPIRACY"}}},
+ {"id":"r-log-forged","title":"…","message":"…","when":{"anyOf":[["c_company_log","c_panel_memory"]]},"effects":{}},
+ {"id":"r-customer-cleared","title":"…","message":"…","when":{"anyOf":[["c_threat","c_custody_record"]]},"effects":{}}]
+"deduction": {"intro":"…","template":"Killer: {{killer}}. Accomplice who switched off the alarm: {{accomplice}}. Motive: {{motive}}. The alibi broke on: {{evidence}}. Beyond suspicion: {{cleared}}.","questions":[{"id":"killer","label":"Killer","source":"suspect","correctAnswerIds":["nikola"]},{"id":"accomplice","label":"Accomplice","source":"suspect","correctAnswerIds":["jelena"]},{"id":"motive","label":"Motive","source":"clue","correctAnswerIds":["c_motive"]},{"id":"evidence","label":"Key evidence","source":"clue","correctAnswerIds":["c_parking_ticket"]},{"id":"cleared","label":"Cleared suspect","source":"suspect","correctAnswerIds":["bora"]}]}`
+
+const SYSTEM_TEMPLATE = `You are the lead mystery writer and puzzle designer for "Noir Casefiles", a browser detective game in the spirit of classic corkboard investigation games.
+
+The player reads case documents, clicks highlighted phrases to pin them as clue cards on a corkboard, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
+
+OUTPUT FORMAT
+{{OUTPUT_FORMAT}}
+- Ids: ASCII only, lowercase, start with a letter, only a-z 0-9 _ - (no diacritics, even in non-English cases). Use prefixes: documents "doc-…", clues "c_…", envelopes "env-…", rules "r-…". Suspect ids are short first names ("elena").
+- Language: write all player-facing prose ({{LANGUAGE}}). JSON keys and enum values ("kind", "category", "type", "tone", "source", "involvement", "variant") stay exactly as in the schema, in English.
+- Hard length limits (the case is rejected otherwise): clue "label" ≤ 48 characters, clue "detail" ≤ 110, document "tabLabel" ≤ 24, revealTag "badge" ≤ 28.
+
+HOW CLUES WORK (critical)
+- A clue is a phrase inside a document's text, written inline as [[clueId|visible phrase]]. Example: "The examiner places the [[c_tod|time of death between 23:00 and 23:45]]."
+- With the markup removed, the sentence must read naturally. The phrase must not contain "[", "]" or "|". Never nest markup.
+- Every clue in "clues" must be marked up exactly once, in the document named by its sourceDocumentId.
+- Markup may appear in paragraph, note, field value, dialogue line and table cell text. A table row's values are plain cells: to make a log entry a clue, add an analyst's paragraph or note under the table that contains the markup.
+- Not every interesting fact is a clue. Leave plenty of unmarked flavour, red herrings and texture.
+
+CASE STRUCTURE
+- Suspects: exactly one killer. At least one other suspect must be provably cleared by hard evidence (receipt, log, camera, custody record…). Set "involvement" on each suspect.
+- Documents: a mix of kinds (police-report, transcript, phone-log, receipt, letter, forensic). Use blocks well: "fields" for form data, "dialogue" for interviews, "table" for logs, "section" with variant "slip" for individual receipts or printouts, "note" for the detective's handwritten margin notes, "stamp" and "signature" for texture.
+{{ENVELOPES}}
+- Add "insight" rules with effects {} that reward confirming an alibi or a timeline.
+{{DEDUCTION}}
+{{ACCOMPLICE}}{{MARATHON}}
+FAIR PLAY
+- Everything needed to solve is in the documents. Times, places and travel distances must be consistent; state travel times somewhere, e.g. in a detective's note.
+- The killer's alibi must be broken by a concrete, checkable fact (timestamp, camera, receipt, log), not by intuition.
+{{NOTES}}
+- solution.summary: 3–5 paragraphs that walk through the truth and reference the clues.
+
+STYLE
+- Grounded noir: rain, rivers and harbours, neon, cheap coffee. Clinical about violence, no gore.
+- Fully original names, businesses and plot; real cities are fine as settings. Do not reuse the example case's characters, places or twist.`
+
+const isMarathon = (o: CasePromptOptions) => o.length === 'marathon'
+/** Marathon cases always have an accomplice. */
+const hasAccomplice = (o: CasePromptOptions) => Boolean(o.accomplice) || isMarathon(o)
+
+function systemInstruction(format: string, options: CasePromptOptions): string {
+  const marathon = isMarathon(options)
+  const fill: Record<string, string> = {
+    OUTPUT_FORMAT: format,
+    LANGUAGE: `in ${options.language ?? 'English'}`,
+    DEDUCTION: hasAccomplice(options) ? DEDUCTION_ACCOMPLICE : DEDUCTION_SOLO,
+    ACCOMPLICE: hasAccomplice(options) ? ACCOMPLICE_SECTION + '\n' : '',
+    MARATHON: marathon ? MARATHON_SECTION + '\n' : '',
+    ENVELOPES: marathon ? ENVELOPES_MARATHON : ENVELOPES_STANDARD,
+    NOTES: marathon ? NOTES_MARATHON : NOTES_STANDARD,
+  }
+  return SYSTEM_TEMPLATE.replace(
+    /\{\{(OUTPUT_FORMAT|LANGUAGE|DEDUCTION|ACCOMPLICE|MARATHON|ENVELOPES|NOTES)\}\}/g,
+    (_, key: string) => fill[key],
+  )
+}
+
+/** System instruction for the Gemini API generator (JSON mode). */
+export function caseSystemInstruction(options: CasePromptOptions = {}): string {
+  return systemInstruction(OUTPUT_FORMAT.api, options)
+}
+
+/** Classic single-killer instruction in English (kept for callers that don't pass options). */
+export const CASE_SYSTEM_INSTRUCTION = caseSystemInstruction()
+
+export function buildCasePrompt(options: CasePromptOptions = {}): string {
+  const { theme, episode = 2, difficulty = 'medium', existingTitles = [], language } = options
+  const accomplice = hasAccomplice(options)
+  const marathon = isMarathon(options)
+  const level = getDifficultyMeta(options.level ?? promptDifficultyLevel(difficulty, { accomplice, marathon }))
+  return [
+    `Write a new case for Noir Casefiles.`,
+    ``,
+    `Episode number: ${episode}`,
+    marathon
+      ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 22–30 clues (~40% red herrings), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
+      : `Difficulty: ${difficulty}. ${accomplice ? ACCOMPLICE_SIZE[difficulty] : DIFFICULTY[difficulty]}`,
+    accomplice ? 'Structure: one killer + one accomplice, 5-question closing report.' : '',
+    `Set the top-level field "difficulty": ${level.level} (scale 1–10; this is "${level.tierLabel}", about ${level.estimatedMinutes} of play). Size the case to match.`,
+    language ? `Language of all player-facing text: ${language}.` : '',
+    theme ? `Brief from the producer: ${theme}` : `Brief: your choice. Surprise me with an original setting and motive.`,
+    existingTitles.length ? `Existing titles to avoid: ${existingTitles.join('; ')}` : '',
+    ``,
+    marathon
+      ? `Here is a short, valid example case. It shows the JSON format and writing quality only. Your case must be about three times larger, and its detective notes are more leading than allowed. Do NOT copy its content:`
+      : `Here is a complete, valid example case. Match its structure and level of detail, NOT its content:`,
+    JSON.stringify(harborLights),
+    accomplice ? `\n${ACCOMPLICE_EXAMPLE}` : '',
+  ]
+    .filter((line) => line !== '')
+    .join('\n')
+}
+
+/** Everything in one block for pasting into the Gemini or Claude web app. */
+export function buildCopyPastePrompt(options: CasePromptOptions = {}): string {
+  return [
+    systemInstruction(OUTPUT_FORMAT[options.target ?? 'gemini'], options),
+    '',
+    'JSON SCHEMA (your output must validate against it):',
+    JSON.stringify(scenarioJsonSchema()),
+    '',
+    buildCasePrompt(options),
+  ].join('\n')
+}
+
+/** Follow-up turn asking the model to fix validation failures. */
+export function buildRepairPrompt(errors: string[]): string {
+  return [
+    'Your case failed validation with these problems:',
+    ...errors.map((e) => `- ${e}`),
+    '',
+    'Return the complete corrected case as a single JSON object. Fix every problem; keep everything else unchanged.',
+  ].join('\n')
+}

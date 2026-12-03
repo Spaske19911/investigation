@@ -1,0 +1,182 @@
+# Noir Casefiles
+
+A data-driven detective deduction game: read case documents, pin clues to a
+corkboard, tie them together with red string, unseal new evidence, and file
+the closing report.
+
+Stack: React 19 · Vite · TypeScript · Tailwind CSS v4 · Zustand (persisted) · Lucide.
+
+## Run locally
+
+Requires Node.js 20.19+ or 22.12+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the URL Vite prints (usually `http://localhost:5173/`).
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server with HMR |
+| `npm run build` | Type-check, then production build to `dist/` |
+| `npm run typecheck` | `tsc` only |
+| `npm run lint` | Oxlint |
+| `npm run preview` | Serve the production build |
+
+Progress is saved in `localStorage` under `noir-casefiles`. Use the reset
+button in the top bar to start a case over.
+
+## Project structure
+
+```
+scripts/             case:generate, case:validate, case:schema (run with tsx)
+schema/              Generated JSON Schema + copy-paste Gemini prompt
+src/
+  types/
+    scenario.ts        Authoring schema: Scenario, DocumentItem, ClueNode, ConnectionRule, DeductionQuestion…
+    game.ts            Runtime/persisted state: BoardCard, Connection, CaseProgress, Viewport…
+  engine/              Pure, UI-free game logic
+    richText.ts        Parses [[clueId|phrase]] markup in document text
+    rules.ts           Connection-rule evaluation (string pairs → unlocks)
+    deduction.ts       Template parsing + answer validation
+    layout.ts          Card placement, pan/zoom maths, string Bézier paths
+    scenario.ts        Indexed lookups (clue/document/suspect by id)
+    validateScenario.ts  Dev-time check for broken references in case data
+  data/scenarios/
+    harborLights.ts    Episode 1 (5 documents, 8 clues, 1 sealed envelope, 4-part deduction)
+    generated/*.json   Project-file cases (auto-loaded)
+    index.ts           Built-in list + file loader
+  schema/
+    scenarioSchema.ts  Zod schema + JSON Schema export
+    parseScenario.ts   Validate untrusted case JSON (shape + playability)
+    geminiPrompt.ts    Case-writing prompt for Gemini
+  db/
+    caseDb.ts          IndexedDB store for imported cases
+  store/
+    gameStore.ts       Zustand store + persist middleware (case library, per-case progress)
+    hooks.ts           useScenario, useProgress, useAvailableDocuments…
+  components/
+    layout/            TopBar, Toasts, BriefingModal
+    desk/              DeskView (folder tabs), DocumentPaper, DocumentBlocks, ClueMark, EnvelopeView, EnvelopeRevealModal
+    board/             EvidenceBoard (pan/zoom), ClueCard (drag), StringLayer (SVG strings), BoardControls
+    deduction/         DeductionModal (fill-in-the-blanks), CaseClosed
+    library/           CaseLibraryModal (play, import, export, Gemini prompt)
+    shared/            Modal, icon/colour metadata
+```
+
+## Making new cases with Gemini
+
+There are two ways. Both run every case through the same checks before it can be played.
+
+### A. Gemini web app (free, no API key)
+
+1. In the game, open **Case library → Write with Gemini**. Optionally describe the case you want, then press **Copy prompt** (or download it as `.md`).
+2. Paste the prompt into Gemini. A Pro / thinking model gives the best results.
+3. Copy Gemini's reply into **Import case** (Markdown fences and extra chatter are fine). The game shows any problems; paste them back to Gemini and ask for a fix.
+4. Press **Add & play**. Imported cases are stored in the browser (IndexedDB) and can be exported or deleted from the library.
+
+### B. Command line (Gemini API, repairs itself)
+
+```bash
+cp .env.example .env          # then add GEMINI_API_KEY (https://aistudio.google.com/apikey)
+npm run case:generate -- --theme "1950s jazz club in New Orleans, poison" --difficulty hard
+```
+
+The script asks Gemini for a case and checks it. If the case fails, it sends the error list back to Gemini, for up to 3 repair rounds. It saves the result to `src/data/scenarios/generated/<id>.json`, which the game loads automatically as a **Project file** case. Options: `--episode`, `--model` (or `GEMINI_MODEL`, default `gemini-3.8-flash`), `--attempts`, and `--strict-schema` (also enforces the JSON Schema through Gemini's structured output).
+
+| Command | What it does |
+| --- | --- |
+| `npm run case:generate -- …` | Generate a case with the Gemini API |
+| `npm run case:validate [files…]` | Check case JSON files (defaults to `generated/`) |
+| `npm run case:schema [-- --language …]` | Write `schema/scenario.schema.json` and the Gemini/Claude prompts (classic + accomplice) |
+
+### Where cases live
+
+| Origin | Location | Notes |
+| --- | --- | --- |
+| Built-in | `src/data/scenarios/*.ts` | Listed in `BUILTIN_SCENARIOS` |
+| Project file | `src/data/scenarios/generated/*.json` | Bundled automatically; commit them to share |
+| Imported | Browser IndexedDB (`noir-casefiles-db`) | Added through the in-game library |
+
+Player progress for every case is kept in `localStorage` (`noir-casefiles`), keyed by case id.
+
+### What makes a case valid
+
+`src/schema/parseScenario.ts` is the single entry point for case data that hasn't been checked yet:
+
+1. **Shape**: the Zod schema (`src/schema/scenarioSchema.ts`), which mirrors `src/types/scenario.ts`. If the two drift apart, the build fails.
+2. **References and playability**: `src/engine/validateScenario.ts`. Ids must be unique, and clue markup must be well-formed. It also simulates a playthrough from the starting documents to confirm that every clue can be found, every envelope can be opened, and every deduction answer can be reached.
+
+Authoring conventions:
+
+- **Clue phrases**: write `[[clueId|visible phrase]]` inside document text. The clue's `sourceDocumentId` must be that document.
+- **Sealed documents**: set `envelopeId`. The document unlocks when a rule with `effects.unlockEnvelopeIds` fires, and that rule must use clues found before the envelope opens.
+- **Rules**: every `when.allOf` pair must be tied with string; for `when.anyOf`, at least one pair. A rule with no effects shows an "insight" toast.
+- **Deduction**: `{{questionId}}` blanks in `template`. `source: 'suspect'` lists every suspect; `source: 'clue'` lists only the clues the player has pinned.
+
+### Accomplice cases (killer + accomplice)
+
+All of this is optional. Cases without these fields play exactly as before.
+
+- `suspects[].involvement`: `"killer" | "accomplice" | "innocent" | "red-herring"`. Validation metadata only; the player never sees it.
+- An optional `"accomplice"` question (`source: "suspect"`) turns the closing report into 5 blanks. The validator rejects cases where `killer`, `accomplice` and `cleared` share a correct answer, and cases where `involvement` contradicts the answers.
+- `rules[].effects.revealTag: { clueId, badge }` stamps a badge (e.g. "CONSPIRACY") on that clue card when the rule fires, and shows a conspiracy notification. Use `when.allOf` with two pairs for a multi-step conspiracy rule.
+- In the closing report, a suspect chosen for one role is locked in the other role dropdowns. When a case has an accomplice, the Case Closed screen shows culprit badges, labelled with the case's own question labels.
+- To generate one: tick **Accomplice** (and set a language) in **Case library → Write with AI**, use `schema/*-prompt-accomplice.md`, or run `npm run case:generate -- --accomplice --language "Serbian (Latin script)"`.
+- Example: Episode 5, `src/data/scenarios/generated/noc-nad-gardosem.json` (Serbian).
+
+### Marathon cases (30–45 minutes)
+
+These fields are optional too. Older cases are unaffected.
+
+- **Passcode envelopes**: `envelopes[].passcode: { prompt, code, hint? }`. The envelope gets an **Enter the code** button and a PIN pad. Matching ignores case, diacritics, spaces and `- _ . / :`, so `" 73-19 "` matches `7319`. A wrong code shakes the pad, and the hint appears after 2 wrong tries. An envelope can have both a rule and a passcode; whichever comes first opens it.
+- **Chained acts**: a rule may use clues from an earlier envelope (Act 2 clues open Act 3, and so on). The validator plays the case act by act and prints the order (`npm run case:validate`). It rejects only dead ends:
+  - circular rules;
+  - a passcode printed only inside its own envelope;
+  - an envelope sealed inside one that never opens.
+
+  A passcode printed in no document produces a warning (the player must work it out).
+- **Red herrings**: `clues[].isRedHerring: true`. Hidden during play. The Case Closed screen lists them under *Red herrings · you chased X of Y*, next to *Leads that cracked it*. The validator rejects a red herring used as a deduction answer and warns if one is used in an envelope rule.
+- **Anti-guessing report**: `deduction.maxAttempts` (1–10, default unlimited).
+  - A wrong report says how many answers are correct, not which ones.
+  - After a wrong report the form locks for 15 s, 30 s, 60 s, then 2 min. The lock survives a page reload.
+  - When the attempts run out the case goes cold: the player can reveal the solution (stamped *Unsolved*) or replay.
+- **Board tools**: a search bar matches card titles, details, people and your own notes, ignoring case and diacritics. Category chips filter by type. Cards that don't match are dimmed, not hidden, so strings stay readable. Hover a card and click the note icon to add a sticky note (≤80 characters, saved with your progress).
+- **Generating one**: choose **Marathon (30–45 min)** in **Case library → Write with AI**, use `schema/claude-prompt-marathon.md` / `schema/gemini-prompt-marathon.md`, or run `npm run case:generate -- --marathon --language "Serbian (Latin script)"`. A marathon case is 8–10 documents and 22–30 clues of JSON. The CLI raises `maxOutputTokens` to 65,536 for this; use a model that supports that much output.
+
+### Difficulty scale (1–10)
+
+`difficulty` is an optional top-level integer from 1 to 10. Anything outside that range, or a non-integer, is rejected.
+
+| Level | Tier | Play time | Colour |
+| --- | --- | --- | --- |
+| 1–2 | Početni (Uvod) | 5–10 min | emerald |
+| 3–4 | Lak | 10–15 min | sky |
+| 5–6 | Srednji | 15–25 min | amber |
+| 7–8 | Težak | 25–35 min | orange |
+| 9–10 | Ekstremni maraton | 35–50 min | rose |
+
+- **Older cases** without the field get an estimated level, shown with a `*`:
+  - 9 for 3+ envelopes and 20+ clues;
+  - 6 with an accomplice question or a passcode;
+  - 3 otherwise.
+
+  See `src/engine/difficulty.ts` (`getDifficultyMeta`, `resolveDifficulty`, `inferDifficulty`).
+- The validator warns when a declared level is 4 or more away from what the case's structure suggests.
+- The **Case library** shows a 10-segment meter with the tier and play time on each case. It has filter chips (Svi / Laki / Srednji / Teški / Ekstremni) and a *Po epizodi / Po težini* sort. The top bar and briefing show the active case's level.
+- **Generated cases** get a target level:
+  - easy 3, medium 5, hard 7, one higher with an accomplice, marathon 9;
+  - override it with `npm run case:generate -- --level 8`.
+
+## Controls
+
+- Click a highlighted phrase to pin it as a clue card. Clicking it again won't
+  create a duplicate.
+- Drag a card to move it. Drag the background to pan. Use the scroll wheel or a
+  pinch to zoom; a two-finger trackpad scroll pans.
+- Click a card's red pin, then another card, to tie a string. Press `Esc` to
+  cancel.
+- Click a string to select it, then press **Cut string** or `Delete`.
+- Hover a card and click × to return it to the desk (its strings are removed).

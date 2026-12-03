@@ -1,0 +1,489 @@
+import { ArrowDownWideNarrow, Check, ClipboardCopy, Download, FileUp, FolderOpen, Play, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
+import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
+import {
+  DIFFICULTY_FILTERS,
+  matchesDifficultyFilter,
+  promptDifficultyLevel,
+  resolveDifficulty,
+  type DifficultyFilter,
+} from '../../engine/difficulty'
+import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from '../../schema/geminiPrompt'
+import { parseScenario, type ParseResult } from '../../schema/parseScenario'
+import { useGameStore } from '../../store/gameStore'
+import type { CaseOrigin, LibraryEntry } from '../../types/game'
+import { DifficultyMeter } from '../shared/DifficultyMeter'
+import { Modal } from '../shared/Modal'
+
+function downloadFile(name: string, content: string, type: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([content], { type }))
+  a.download = name
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+/** Clipboard API with a legacy fallback (blocked permissions, unfocused tab, http). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  }
+}
+
+const ORIGIN_LABEL: Record<CaseOrigin, string> = {
+  builtin: 'Built-in',
+  file: 'Project file',
+  imported: 'Imported',
+}
+
+export function CaseLibraryModal() {
+  const open = useGameStore((s) => s.libraryOpen)
+  const setOpen = useGameStore((s) => s.setLibraryOpen)
+  const library = useGameStore((s) => s.library)
+  const [panel, setPanel] = useState<'none' | 'import' | 'prompt'>('none')
+  const [filter, setFilter] = useState<DifficultyFilter>('all')
+  const [sortBy, setSortBy] = useState<'episode' | 'difficulty'>('episode')
+
+  const entries = useMemo(
+    () =>
+      Object.values(library).sort(
+        (a, b) => a.scenario.episode - b.scenario.episode || a.scenario.title.localeCompare(b.scenario.title),
+      ),
+    [library],
+  )
+
+  const shown = useMemo(() => {
+    const rated = entries.map((entry) => ({ entry, level: resolveDifficulty(entry.scenario) }))
+    const visible = rated.filter((r) => matchesDifficultyFilter(r.level, filter))
+    // entries are already in episode order, and sort is stable
+    return sortBy === 'difficulty' ? visible.sort((a, b) => a.level - b.level) : visible
+  }, [entries, filter, sortBy])
+
+  const countFor = (f: DifficultyFilter) => entries.filter((e) => matchesDifficultyFilter(resolveDifficulty(e.scenario), f)).length
+
+  return (
+    <Modal open={open} onClose={() => setOpen(false)} label="Case library" width="max-w-4xl">
+      <div className="paper paper-cream rounded-sm px-8 py-9 sm:px-10">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink/60 pb-4">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] tracking-[0.22em] text-ink-soft uppercase">
+              <FolderOpen className="size-3.5" /> Records room
+            </div>
+            <h2 className="mt-2 font-typewriter text-3xl text-ink">Case Library</h2>
+          </div>
+          <div className="mr-8 flex gap-2">
+            <PanelButton active={panel === 'prompt'} onClick={() => setPanel(panel === 'prompt' ? 'none' : 'prompt')}>
+              <Sparkles className="size-4" /> Write with AI
+            </PanelButton>
+            <PanelButton active={panel === 'import'} onClick={() => setPanel(panel === 'import' ? 'none' : 'import')}>
+              <FileUp className="size-4" /> Import case
+            </PanelButton>
+          </div>
+        </header>
+
+        {panel === 'prompt' && <PromptPanel existingTitles={entries.map((e) => e.scenario.title)} onNext={() => setPanel('import')} />}
+        {panel === 'import' && <ImportPanel onDone={() => setPanel('none')} />}
+
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtriraj po težini">
+            {DIFFICULTY_FILTERS.map((f) => {
+              const on = filter === f.id
+              const n = countFor(f.id)
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setFilter(f.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+                    on ? 'bg-ink text-paper' : 'border border-ink/25 text-ink hover:bg-black/5'
+                  } ${n === 0 && !on ? 'opacity-45' : ''}`}
+                >
+                  {f.label} <span className="tabular-nums opacity-60">{n}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-ink-soft">
+            <ArrowDownWideNarrow className="size-3.5" />
+            <div className="flex overflow-hidden rounded-sm border border-ink/30" role="group" aria-label="Sortiranje">
+              {(
+                [
+                  ['episode', 'Po epizodi'],
+                  ['difficulty', 'Po težini'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={sortBy === id}
+                  onClick={() => setSortBy(id)}
+                  className={`px-2.5 py-1 ${sortBy === id ? 'bg-ink text-paper' : 'bg-white/50 text-ink hover:bg-black/5'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {shown.length === 0 ? (
+          <p className="mt-6 rounded-sm border border-dashed border-ink/30 px-4 py-8 text-center text-sm text-ink-soft">
+            Nema slučajeva u ovoj kategoriji.{' '}
+            <button type="button" onClick={() => setFilter('all')} className="font-semibold text-ink underline underline-offset-2">
+              Prikaži sve
+            </button>
+          </p>
+        ) : (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {shown.map(({ entry, level }) => (
+              <CaseRow key={entry.scenario.id} entry={entry} level={level} />
+            ))}
+          </ul>
+        )}
+        {shown.some(({ entry }) => entry.scenario.difficulty === undefined) && (
+          <p className="mt-3 text-[11px] text-ink-soft">* Slučaj nema zadatu težinu; procenjena je iz broja koverti, tragova i saučesnika.</p>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function PanelButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-2 rounded px-3.5 py-2 text-sm font-medium transition ${
+        active ? 'bg-ink text-paper' : 'border border-ink/30 text-ink hover:bg-black/5'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
+  const { scenario, origin } = entry
+  const activeId = useGameStore((s) => s.activeScenarioId)
+  const progress = useGameStore((s) => s.progress[scenario.id])
+  const playCase = useGameStore((s) => s.playCase)
+  const deleteCase = useGameStore((s) => s.deleteCase)
+  const isActive = activeId === scenario.id
+
+  const status = progress?.solved
+    ? 'Solved'
+    : progress && progress.extractionOrder.length > 0
+      ? `${progress.extractionOrder.length}/${scenario.clues.length} clues found`
+      : 'Not started'
+
+  const exportJson = () => downloadFile(`${scenario.id}.json`, JSON.stringify(scenario, null, 2), 'application/json')
+
+  return (
+    <li className={`flex flex-col rounded-sm border bg-white/35 p-4 ${isActive ? 'border-red-800/70 ring-1 ring-red-800/40' : 'border-ink/20'}`}>
+      <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-ink-soft uppercase">
+        Episode {scenario.episode}
+        <span className="rounded-sm bg-ink/10 px-1.5 py-px tracking-wider">{ORIGIN_LABEL[origin]}</span>
+        <span className={`ml-auto ${progress?.solved ? 'text-emerald-800' : ''}`}>{status}</span>
+      </div>
+      <h3 className="mt-1.5 font-typewriter text-xl leading-tight text-ink">{scenario.title}</h3>
+      <p className="mt-1 flex-1 text-sm leading-snug text-ink-soft">{scenario.tagline}</p>
+      <DifficultyMeter level={level} inferred={scenario.difficulty === undefined} className="mt-2.5" />
+      <p className="mt-1.5 font-mono text-[11px] text-ink-soft/80">
+        {scenario.documents.length} documents · {scenario.clues.length} clues · {scenario.suspects.length} suspects
+      </p>
+      <div className="mt-3 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => playCase(scenario.id)}
+          className="flex items-center gap-1.5 rounded bg-red-800 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-red-700"
+        >
+          <Play className="size-3.5" /> {isActive ? 'Continue' : progress ? 'Resume' : 'Play'}
+        </button>
+        <button type="button" onClick={exportJson} title="Download as JSON" className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink">
+          <Download className="size-4" />
+        </button>
+        {origin === 'imported' && (
+          <button
+            type="button"
+            title="Delete from library"
+            onClick={() => window.confirm(`Delete "${scenario.title}" and its progress?`) && void deleteCase(scenario.id)}
+            className="rounded p-2 text-ink-soft hover:bg-red-800/10 hover:text-red-800"
+          >
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </div>
+    </li>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onNext: () => void }) {
+  const [theme, setTheme] = useState('')
+  const [difficulty, setDifficulty] = useState<NonNullable<CasePromptOptions['difficulty']>>('medium')
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [target, setTarget] = useState<PromptTarget>('claude')
+  const [accomplice, setAccomplice] = useState(false)
+  const [marathon, setMarathon] = useState(false)
+  const [language, setLanguage] = useState('English')
+  const assistant = target === 'claude' ? 'Claude (claude.ai)' : 'Gemini'
+  const nextEpisode = useGameStore((s) => Math.max(0, ...Object.values(s.library).map((e) => e.scenario.episode)) + 1)
+
+  const prompt = () =>
+    buildCopyPastePrompt({
+      theme: theme.trim() || undefined,
+      difficulty,
+      level: promptDifficultyLevel(difficulty, { accomplice, marathon }),
+      episode: nextEpisode,
+      existingTitles,
+      target,
+      accomplice: accomplice || marathon,
+      length: marathon ? 'marathon' : 'standard',
+      language: language.trim() || undefined,
+    })
+
+  const copy = async () => {
+    const ok = await copyText(prompt())
+    setStatus(ok ? 'copied' : 'failed')
+    window.setTimeout(() => setStatus('idle'), ok ? 2000 : 5000)
+  }
+
+  const download = () => downloadFile(`noir-case-prompt-${target}-ep${nextEpisode}.md`, prompt(), 'text/markdown')
+
+  return (
+    <section className="mt-5 rounded-sm border border-ink/25 bg-white/30 p-4">
+      <ol className="mb-3 list-decimal space-y-0.5 pl-5 text-sm text-ink">
+        <li>Describe the case you want (optional) and copy the prompt.</li>
+        <li>
+          Paste it into {assistant}.{' '}
+          {target === 'claude' ? 'Turn on extended thinking for the best cases.' : 'A Pro / thinking model gives the best cases.'}
+        </li>
+        <li>Copy the JSON code block from the reply and paste it into <b>Import case</b>.</li>
+      </ol>
+      <textarea
+        value={theme}
+        onChange={(e) => setTheme(e.target.value)}
+        rows={2}
+        placeholder="e.g. 1950s jazz club in New Orleans; the victim is a trumpet player; poison, not violence"
+        className="w-full rounded-sm border border-ink/30 bg-white/60 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60 focus:border-ink focus:outline-none"
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-ink">
+          Difficulty
+          <select
+            value={marathon ? 'marathon' : difficulty}
+            onChange={(e) => {
+              const v = e.target.value
+              setMarathon(v === 'marathon')
+              if (v !== 'marathon') setDifficulty(v as typeof difficulty)
+            }}
+            className="rounded-sm border border-ink/30 bg-white/60 px-2 py-1 text-sm"
+          >
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+            <option value="marathon">Marathon (30–45 min)</option>
+          </select>
+        </label>
+        <div className="flex overflow-hidden rounded-sm border border-ink/30 text-sm" role="group" aria-label="Assistant">
+          {(['claude', 'gemini'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={target === t}
+              onClick={() => setTarget(t)}
+              className={`px-2.5 py-1 capitalize ${target === t ? 'bg-ink text-paper' : 'bg-white/60 text-ink hover:bg-black/5'}`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 text-sm text-ink" title="One killer + one accomplice, 5-question closing report">
+          <input
+            type="checkbox"
+            checked={accomplice || marathon}
+            disabled={marathon}
+            onChange={(e) => setAccomplice(e.target.checked)}
+            className="accent-red-800"
+          />
+          Accomplice
+        </label>
+        <input
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          list="case-languages"
+          aria-label="Case language"
+          className="w-36 rounded-sm border border-ink/30 bg-white/60 px-2 py-1 text-sm text-ink"
+        />
+        <datalist id="case-languages">
+          <option value="English" />
+          <option value="Serbian (Latin script)" />
+          <option value="Serbian (Cyrillic script)" />
+        </datalist>
+        <span className="text-xs text-ink-soft">
+          Episode {nextEpisode} · Težina {promptDifficultyLevel(difficulty, { accomplice, marathon })}/10
+        </span>
+        <div className="ml-auto flex gap-2">
+          <button type="button" onClick={onNext} className="rounded px-3 py-1.5 text-sm text-ink-soft hover:bg-black/10">
+            I have the JSON →
+          </button>
+          <button
+            type="button"
+            onClick={download}
+            title="Download the prompt as a Markdown file"
+            className="flex items-center gap-1.5 rounded border border-ink/30 px-3 py-1.5 text-sm text-ink hover:bg-black/5"
+          >
+            <Download className="size-4" /> .md
+          </button>
+          <button
+            type="button"
+            onClick={copy}
+            className="flex items-center gap-2 rounded bg-ink px-4 py-1.5 text-sm font-semibold text-paper hover:bg-black"
+          >
+            {status === 'copied' ? <Check className="size-4" /> : <ClipboardCopy className="size-4" />}
+            {status === 'copied' ? 'Copied!' : 'Copy prompt'}
+          </button>
+        </div>
+      </div>
+      {status === 'failed' && (
+        <p className="mt-2 text-xs text-red-800">The browser blocked clipboard access. Use the .md download instead.</p>
+      )}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function ImportPanel({ onDone }: { onDone: () => void }) {
+  const importCase = useGameStore((s) => s.importCase)
+  const playCase = useGameStore((s) => s.playCase)
+  const library = useGameStore((s) => s.library)
+  const [text, setText] = useState('')
+  const [result, setResult] = useState<ParseResult | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const check = (value: string) => {
+    setSaveError(null)
+    setResult(value.trim() ? parseScenario(value) : null)
+  }
+
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const content = await file.text()
+    setText(content)
+    check(content)
+    e.target.value = ''
+  }
+
+  const save = async (andPlay: boolean) => {
+    if (!result?.ok) return
+    const { scenario } = result
+    if (library[scenario.id]?.origin === 'imported' && !window.confirm(`Replace the imported case "${scenario.title}"? Its progress will be reset.`))
+      return
+    setBusy(true)
+    try {
+      await importCase(scenario)
+      setText('')
+      setResult(null)
+      onDone()
+      if (andPlay) playCase(scenario.id)
+    } catch (err) {
+      setSaveError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="mt-5 rounded-sm border border-ink/25 bg-white/30 p-4">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <p className="text-sm text-ink">Paste a case JSON (Markdown fences and extra chatter are fine), or load a file.</p>
+        <label className="flex cursor-pointer items-center gap-1.5 rounded border border-ink/30 px-3 py-1.5 text-sm text-ink hover:bg-black/5">
+          <FileUp className="size-4" /> Choose .json
+          <input type="file" accept=".json,application/json,text/plain" className="hidden" onChange={onFile} />
+        </label>
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          check(e.target.value)
+        }}
+        rows={7}
+        spellCheck={false}
+        placeholder='{ "id": "the-velvet-alibi", "episode": 2, … }'
+        className="w-full rounded-sm border border-ink/30 bg-white/60 px-3 py-2 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+      />
+
+      {result && !result.ok && (
+        <div className="mt-3 rounded-sm border-2 border-red-800/50 bg-red-800/5 p-3 text-sm text-red-900">
+          <p className="flex items-center gap-2 font-semibold">
+            <TriangleAlert className="size-4" /> {result.errors.length} problem{result.errors.length === 1 ? '' : 's'}: the case can't be played yet
+          </p>
+          <ul className="mt-1.5 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5 font-mono text-xs">
+            {result.errors.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs">Tip: paste this list back to the AI and ask it to return the corrected JSON.</p>
+        </div>
+      )}
+
+      {result?.ok && (
+        <div className="mt-3 rounded-sm border-2 border-emerald-800/40 bg-emerald-800/5 p-3 text-sm text-emerald-950">
+          <p className="flex items-center gap-2 font-semibold">
+            <Check className="size-4" /> “{result.scenario.title}” is valid and solvable
+          </p>
+          <p className="mt-0.5 text-xs">
+            {result.scenario.documents.length} documents · {result.scenario.clues.length} clues · {result.scenario.suspects.length} suspects ·{' '}
+            {result.scenario.envelopes.length} envelope(s)
+          </p>
+          {result.warnings.length > 0 && (
+            <ul className="mt-1.5 list-disc pl-5 text-xs text-amber-900">
+              {result.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {saveError && <p className="mt-2 text-sm text-red-800">{saveError}</p>}
+
+      <div className="mt-3 flex justify-end gap-2">
+        <button
+          type="button"
+          disabled={!result?.ok || busy}
+          onClick={() => void save(false)}
+          className="rounded border border-ink/30 px-4 py-1.5 text-sm text-ink hover:bg-black/5 disabled:opacity-40"
+        >
+          Add to library
+        </button>
+        <button
+          type="button"
+          disabled={!result?.ok || busy}
+          onClick={() => void save(true)}
+          className="flex items-center gap-1.5 rounded bg-red-800 px-4 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:bg-stone-500"
+        >
+          <Play className="size-3.5" /> Add & play
+        </button>
+      </div>
+    </section>
+  )
+}
