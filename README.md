@@ -189,7 +189,7 @@ These fields are optional too. Older cases are unaffected.
 
 The separate project `noir-casefiles-backend` stores cases on a server, so every
 computer and phone sees the same library. To connect the game, set
-`VITE_API_URL` to the server's address: in `.env` for `npm run dev`
+`API_URL` (or `VITE_API_URL`) to the server's address: in `.env` for `npm run dev`
 (`http://localhost:8787`), or in the Vercel project's Environment Variables
 (then redeploy). The server's `CORS_ORIGINS` must include the game's address.
 
@@ -200,7 +200,8 @@ computer and phone sees the same library. To connect the game, set
   Without the key, an imported case stays on that device only.
 - With the key, cases kept on this device get an upload button, and online cases
   get a delete button. A deleted case disappears for everyone.
-- Without `VITE_API_URL`, the game works as before.
+- Without `API_URL`, the game works as before. The address is built into the
+  game when it is built, so redeploy after changing it.
 
 ## Controls
 
