@@ -96,3 +96,89 @@ export async function deleteServerCase(id: ScenarioId): Promise<{ ok: true } | E
     return unreachable
   }
 }
+
+/* ---------- player accounts ---------- */
+
+export interface AccountUser {
+  id: string
+  email: string
+  createdAt: string
+}
+
+export type AuthResult =
+  | { ok: true; user: AccountUser; token: string }
+  | { ok: false; error: string; field?: 'email' | 'password' }
+
+async function authCall(path: string, email: string, password: string): Promise<AuthResult> {
+  try {
+    const res = await request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    const body = (await res.json().catch(() => ({}))) as { user?: AccountUser; token?: string; error?: string; field?: 'email' | 'password' }
+    if (res.ok && body.user && body.token) return { ok: true, user: body.user, token: body.token }
+    return { ok: false, error: body.error ?? `The server answered ${res.status}.`, field: body.field }
+  } catch {
+    return { ok: false, error: 'The server could not be reached. Check your connection and try again.' }
+  }
+}
+
+export const registerAccount = (email: string, password: string) => authCall('/api/auth/register', email, password)
+export const loginAccount = (email: string, password: string) => authCall('/api/auth/login', email, password)
+
+const sessionHeaders = (token: string): Record<string, string> => ({
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${token}`,
+})
+
+/** 'invalid' = the session ended (log out); 'offline' = couldn't check (stay logged in). */
+export async function fetchMe(token: string): Promise<AccountUser | 'invalid' | 'offline'> {
+  try {
+    const res = await request('/api/auth/me', { headers: sessionHeaders(token) })
+    if (res.status === 401) return 'invalid'
+    if (!res.ok) return 'offline'
+    return ((await res.json()) as { user: AccountUser }).user
+  } catch {
+    return 'offline'
+  }
+}
+
+export async function logoutAccount(token: string): Promise<void> {
+  await request('/api/auth/logout', { method: 'POST', headers: sessionHeaders(token) }).catch(() => {})
+}
+
+/* ---------- progress sync ---------- */
+
+export interface RemoteProgress {
+  data: unknown
+  updatedAt: number
+}
+
+/** Thrown when the session is no longer valid. */
+export class LoggedOutError extends Error {}
+
+async function progressCall(token: string, path: string, init: RequestInit = {}, keepalive = false) {
+  const res = await request(`/api/progress${path}`, { ...init, keepalive, headers: sessionHeaders(token) })
+  if (res.status === 401) throw new LoggedOutError('Session expired')
+  return res
+}
+
+export async function fetchProgress(token: string): Promise<Record<string, RemoteProgress>> {
+  const res = await progressCall(token, '')
+  if (!res.ok) throw new Error(`Progress: server answered ${res.status}`)
+  return ((await res.json()) as { progress: Record<string, RemoteProgress> }).progress
+}
+
+/** 'saved', or 'stale' when the server already has a newer copy. */
+export async function putProgress(token: string, scenarioId: string, entry: RemoteProgress, keepalive = false): Promise<'saved' | 'stale'> {
+  const res = await progressCall(token, `/${encodeURIComponent(scenarioId)}`, { method: 'PUT', body: JSON.stringify(entry) }, keepalive)
+  if (res.status === 409) return 'stale'
+  if (!res.ok) throw new Error(`Progress: server answered ${res.status}`)
+  return 'saved'
+}
+
+export async function deleteProgress(token: string, scenarioId: string): Promise<void> {
+  const res = await progressCall(token, `/${encodeURIComponent(scenarioId)}`, { method: 'DELETE' })
+  if (!res.ok && res.status !== 404) throw new Error(`Progress: server answered ${res.status}`)
+}

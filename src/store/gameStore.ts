@@ -131,6 +131,10 @@ export interface GameState {
    */
   saveCaseToProject: (scenario: Scenario, overwrite?: boolean, options?: SaveToProjectOptions) => Promise<SaveToProjectResult>
   playCase: (id: ScenarioId) => void
+  /** Account sync: replaces these cases' progress with the account's copies. */
+  applyRemoteProgress: (entries: Record<ScenarioId, Partial<CaseProgress>>) => void
+  /** Logout: forget every case's progress on this device. */
+  clearAllProgress: () => void
   setLibraryOpen: (open: boolean) => void
 
   /* workspace */
@@ -374,6 +378,16 @@ export const useGameStore = create<GameState>()(
         },
 
         setLibraryOpen: (libraryOpen) => set({ libraryOpen, pendingConnectionFrom: null }),
+
+        applyRemoteProgress: (entries) =>
+          set((s) => {
+            const progress = { ...s.progress }
+            for (const [id, data] of Object.entries(entries)) progress[id] = { ...createEmptyProgress(), ...data }
+            // The open case changed under the player: drop half-finished interactions.
+            return entries[s.activeScenarioId] ? { progress, ...SESSION_RESET } : { progress }
+          }),
+
+        clearAllProgress: () => set({ progress: {}, ...SESSION_RESET, activeScenarioId: DEFAULT_SCENARIO_ID }),
 
         /* ---------------- workspace ---------------- */
 

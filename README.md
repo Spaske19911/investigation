@@ -200,6 +200,10 @@ computer and phone sees the same library. To connect the game, set
   Without the key, an imported case stays on that device only.
 - With the key, cases kept on this device get an upload button, and online cases
   get a delete button. A deleted case disappears for everyone.
+- **Accounts:** with a server, the game opens on a Log in / Create account
+  screen (email + password). Progress is saved to the account, so a case
+  continues on any device; when two devices disagree, the newer change wins.
+  Logging out removes this device's copy of the progress.
 - Without `API_URL`, the game works as before. The address is built into the
   game when it is built, so redeploy after changing it.
 

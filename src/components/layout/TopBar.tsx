@@ -6,6 +6,7 @@ import {
   FolderOpen,
   Gavel,
   LayoutDashboard,
+  LogOut,
   RotateCcw,
   Spline,
   Stamp,
@@ -16,6 +17,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { resolveDifficulty } from '../../engine/difficulty'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useAudioStore } from '../../store/audioStore'
+import { useAuthStore } from '../../store/authStore'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { WorkspaceView } from '../../types/game'
@@ -39,6 +41,8 @@ export function TopBar() {
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
   const isMobile = useIsMobile()
+  const user = useAuthStore((s) => s.user)
+  const logout = useAuthStore((s) => s.logout)
   // Same rule as App: no split view on a phone.
   const view = isMobile && savedView === 'split' ? 'desk' : savedView
   const views = isMobile ? VIEWS.filter((v) => v.id !== 'split') : VIEWS
@@ -53,6 +57,13 @@ export function TopBar() {
     { label: 'Case briefing', icon: BookOpen, onClick: () => setBriefingOpen(true) },
     { label: 'Reset case', icon: RotateCcw, onClick: confirmReset },
   ]
+  if (user)
+    actions.push({
+      label: 'Log out',
+      detail: user.email,
+      icon: LogOut,
+      onClick: () => window.confirm(`Log out of ${user.email}?`) && void logout(),
+    })
 
   return (
     <header className="relative z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-white/5 bg-noir-900 px-2 pt-[env(safe-area-inset-top)] shadow-[0_6px_20px_rgb(0_0_0/0.5)] sm:gap-4 sm:px-4">
@@ -110,8 +121,8 @@ export function TopBar() {
           </span>
         </div>
         <div className="hidden items-center gap-1.5 md:flex">
-          {actions.map(({ label, icon: Icon, onClick, pressed }) => (
-            <IconButton key={label} label={label} onClick={onClick} pressed={pressed}>
+          {actions.map(({ label, detail, icon: Icon, onClick, pressed }) => (
+            <IconButton key={label} label={detail ? `${label} (${detail})` : label} onClick={onClick} pressed={pressed}>
               <Icon className="size-4" />
             </IconButton>
           ))}
@@ -140,6 +151,8 @@ interface MenuAction {
   icon: typeof FileText
   onClick: () => void
   pressed?: boolean
+  /** Second line in the menu, e.g. the account's email. */
+  detail?: string
 }
 
 /** Phones: the secondary actions live behind a ⋮ button. */
@@ -165,7 +178,7 @@ function MoreMenu({ actions }: { actions: MenuAction[] }) {
             role="menu"
             className="absolute top-11 right-0 z-40 w-52 overflow-hidden rounded-lg border border-white/10 bg-noir-850 py-1 shadow-2xl animate-pop-in"
           >
-            {actions.map(({ label, icon: Icon, onClick }) => (
+            {actions.map(({ label, detail, icon: Icon, onClick }) => (
               <button
                 key={label}
                 type="button"
@@ -176,8 +189,11 @@ function MoreMenu({ actions }: { actions: MenuAction[] }) {
                 }}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-stone-200 hover:bg-white/5"
               >
-                <Icon className="size-4 text-stone-400" />
-                {label}
+                <Icon className="size-4 shrink-0 text-stone-400" />
+                <span className="min-w-0">
+                  {label}
+                  {detail && <span className="block truncate text-xs text-stone-500">{detail}</span>}
+                </span>
               </button>
             ))}
           </div>

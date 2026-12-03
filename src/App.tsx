@@ -1,3 +1,4 @@
+import { AuthScreen } from './components/auth/AuthScreen'
 import { EvidenceBoard } from './components/board/EvidenceBoard'
 import { DeductionModal } from './components/deduction/DeductionModal'
 import { DeskView } from './components/desk/DeskView'
@@ -8,7 +9,9 @@ import { Toasts } from './components/layout/Toasts'
 import { TopBar } from './components/layout/TopBar'
 import { CaseLibraryModal } from './components/library/CaseLibraryModal'
 import { useEffect } from 'react'
+import { HAS_SERVER } from './db/serverApi'
 import { useIsMobile } from './hooks/useMediaQuery'
+import { useAuthStore } from './store/authStore'
 import { useGameStore } from './store/gameStore'
 
 export default function App() {
@@ -19,9 +22,16 @@ export default function App() {
   const libraryReady = useGameStore((s) => s.libraryReady)
   const initLibrary = useGameStore((s) => s.initLibrary)
 
+  const loggedIn = useAuthStore((s) => s.token !== null)
+  const restoreLogin = useAuthStore((s) => s.restore)
+
   useEffect(() => {
     void initLibrary()
-  }, [initLibrary])
+    void restoreLogin()
+  }, [initLibrary, restoreLogin])
+
+  // With a server, the game needs an account (progress is kept per player).
+  if (HAS_SERVER && !loggedIn) return <AuthScreen />
 
   // Imported cases live in IndexedDB; wait for them so a saved game resumes the right case.
   if (!libraryReady) {
