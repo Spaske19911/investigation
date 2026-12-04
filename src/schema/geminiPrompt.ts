@@ -27,8 +27,8 @@ export interface CasePromptOptions {
   /** Language of all player-facing prose, e.g. "English", "Serbian (Latin script)". */
   language?: string
   /**
-   * "marathon": a 30–45 minute case: 8–10 documents, 40–50 clues (40–50%
-   * background noise), chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
+   * "marathon": a 30–45 minute case: 8–10 documents, 24–32 clues (~40% red
+   * herrings) in plain, detail-rich documents, chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
    * deduction chains and a strike-limited report. Implies `accomplice`.
    */
   length?: 'standard' | 'marathon'
@@ -44,15 +44,15 @@ const OUTPUT_FORMAT: Record<PromptTarget | 'api', string> = {
 }
 
 const DIFFICULTY: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
-  easy: '4 starting documents, 3 suspects, 16–20 clues (about half of them background noise). The key contradiction is fairly direct.',
-  medium: '4–5 starting documents, 3–4 suspects, 24–30 clues (40–50% background noise), at least two red herrings.',
-  hard: '5–6 starting documents, 4 suspects, 35–45 clues (40–50% background noise), several red herrings; the contradiction needs careful reading of times and places.',
+  easy: '4 starting documents, 3 suspects, 8–10 clues hidden in detail-rich text. The key contradiction is fairly direct.',
+  medium: '4–5 starting documents, 3–4 suspects, 10–14 clues hidden in detail-rich text, at least two red herrings.',
+  hard: '5–6 starting documents, 4 suspects, 14–18 clues hidden in detail-rich text, several red herrings; the contradiction needs careful reading of times and places.',
 }
 
 const ACCOMPLICE_SIZE: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
-  easy: '4 starting documents + 1–2 sealed, 4 suspects, 20–24 clues (about half background noise).',
-  medium: '4 starting documents + 2 sealed (5–6 total), 5 suspects, 28–34 clues (40–50% background noise), at least two red herrings.',
-  hard: '4–5 starting documents + 2 sealed, 5 suspects, 35–45 clues (40–50% background noise), several red herrings and one misleading but innocent suspect.',
+  easy: '4 starting documents + 1–2 sealed, 4 suspects, 12–14 clues hidden in detail-rich text.',
+  medium: '4 starting documents + 2 sealed (5–6 total), 5 suspects, 14–18 clues hidden in detail-rich text, at least two red herrings.',
+  hard: '4–5 starting documents + 2 sealed, 5 suspects, 16–20 clues hidden in detail-rich text, several red herrings and one misleading but innocent suspect.',
 }
 
 const ENVELOPES_STANDARD = `- Exactly one sealed envelope ("Part 2") holding 1–2 documents (set their envelopeId). It must contain the clue that answers the MOTIVE.
@@ -77,7 +77,7 @@ const NOTES_MARATHON = `- DETECTIVE NOTES ARE RAW DATA ONLY. A "note" may state 
 
 const MARATHON_SECTION = `
 MARATHON STRUCTURE (30–45 minutes of play). Where this conflicts with sections above, this section wins.
-Size: 8–10 documents in total, 40–50 clues, 5–6 suspects.
+Size: 8–10 documents in total, 24–32 clues, 5–6 suspects, every document rich in detail that leads nowhere.
 
 Documents: a police report, 2–3 transcripts (several witnesses each), a telecom log WITH a base-station / cell-tower column, a bank-transfer statement, a transport timetable or route table (bus, ferry, toll or train, with times), a receipts bundle (sections with variant "slip"), a forensic report, and an encrypted file or locked device that is opened with a passcode. Spread them across the acts below.
 
@@ -96,7 +96,7 @@ Three-step deduction chains (at least two in the case). Each step is its own clu
   The rule that rewards this chain uses "allOf" with two pairs (A–B and B–C or A–C).
 
 Red herrings (anti-guessing):
-- About 40–50% of the clues are noise (see HIGHLIGHTS AND NOISE); several of them have "isRedHerring": true. They are TRUE facts that lead nowhere: a secret affair, minor tax evasion, an unrelated debt, an alibi detail that checks out, a suspicious purchase with an innocent reason. Mark up red herrings exactly like real clues, with equally strong wording.
+- About 40% of the clues have "isRedHerring": true. They are TRUE facts that lead nowhere: a secret affair, minor tax evasion, an unrelated debt, an alibi detail that checks out, a suspicious purchase with an innocent reason. Write red herrings exactly like real clues, with equally strong wording.
 - A red herring is never a correct deduction answer and never part of a rule that opens an envelope. It may appear in an insight rule (effects {}) that resolves it, e.g. "The affair explains the hotel receipt."
 - Suspects (5–6): 1 "killer", 1 "accomplice", 2 "red-herring" (each with a believable secret that makes them look guilty and that the documents eventually explain), and 1–2 "innocent" suspects who are provably cleared by hard evidence. The "cleared" question lists every provably cleared suspect in correctAnswerIds (any one is accepted).
 
@@ -133,7 +133,7 @@ const ACCOMPLICE_EXAMPLE = `Accomplice example (structure only; English placehol
 
 const SYSTEM_TEMPLATE = `You are the lead mystery writer and puzzle designer for "Noir Casefiles", a browser detective game in the spirit of classic corkboard investigation games.
 
-The player reads case documents, clicks highlighted phrases to pin them as clue cards on a corkboard, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
+The player reads plain, unmarked case documents, pins any sentence or selected words to a corkboard as cards, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
 
 OUTPUT FORMAT
 {{OUTPUT_FORMAT}}
@@ -142,16 +142,17 @@ OUTPUT FORMAT
 - Hard length limits (the case is rejected otherwise): clue "label" ≤ 48 characters, clue "detail" ≤ 110, document "tabLabel" ≤ 24, revealTag "badge" ≤ 28.
 
 HOW CLUES WORK (critical)
-- A clue is a phrase inside a document's text, written inline as [[clueId|visible phrase]]. Example: "The examiner places the [[c_tod|time of death between 23:00 and 23:45]]."
-- With the markup removed, the sentence must read naturally. The phrase must not contain "[", "]" or "|". Never nest markup.
-- Every clue in "clues" must be marked up exactly once, in the document named by its sourceDocumentId.
-- Markup may appear in paragraph, note, field value, dialogue line and table cell text. A table row's values are plain cells: to make a log entry a clue, add an analyst's paragraph or note under the table that contains the markup.
+- Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting. The game shows no hint of which sentences matter.
+- The player can pin ANY sentence (a click) or any selected words to the board. Most pins become plain note cards; a pin becomes a clue card when it matches one of that clue's "matchPhrases" in its source document.
+- Every entry in "clues" is an internal definition: "label", "detail", "category", "sourceDocumentId", optional "suspectIds", and "matchPhrases".
+- "matchPhrases": 1–3 phrases copied CHARACTER FOR CHARACTER from the text of the source document (3–12 words each, the core of the fact, e.g. "time of death between 23:00 and 23:45"). Copy them from the document after writing it; never paraphrase. A phrase must not occur in another clue of the same document.
+- Put each clue's key phrase in its own sentence (or its own table cell / dialogue line), so one click pins one clue.
+- Clue phrases may sit in paragraphs, notes, field values, dialogue lines and table cells.
 
-HIGHLIGHTS AND NOISE (anti-guessing)
-- Highlight MANY details, like a real case file: times, names, addresses, amounts, plates, phone numbers, weather, prices, objects, small habits. Every highlight can be pinned by the player, but only some of them matter.
-- 40–50% of all clues must be background noise: true, realistic details that appear in NO rule and are NO deduction answer (a delivery at 09:10, the price of a coffee, a neighbour's dog, a broken lift). Write them with the same weight as the real clues, so highlighting alone gives nothing away.
-- Spread real clues and noise evenly across documents; no document may hold only real clues.
-- Leave some unmarked flavour text as well.
+DOCUMENT TEXTURE (anti-guessing)
+- Write documents like a real case file, full of realistic detail that leads nowhere: times, names, addresses, amounts, plates, phone numbers, weather, prices, routines, small objects. The clue sentences must read exactly like the sentences around them: same tone, same length, no emphasis.
+- Never put the important fact at the start or end of a document just because it matters, and never phrase it more dramatically than the noise around it.
+- Each starting document should have several paragraphs or rows of plausible detail, of which only 1–4 sentences are clues.
 
 CASE STRUCTURE
 - Suspects: exactly one killer. At least one other suspect must be provably cleared by hard evidence (receipt, log, camera, custody record…). Set "involvement" on each suspect.
@@ -210,7 +211,7 @@ export function buildCasePrompt(options: CasePromptOptions = {}): string {
     ``,
     `Episode number: ${episode}`,
     marathon
-      ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 40–50 clues (40–50% noise), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
+      ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 24–32 clues (~40% red herrings), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
       : `Difficulty: ${difficulty}. ${accomplice ? ACCOMPLICE_SIZE[difficulty] : DIFFICULTY[difficulty]}`,
     accomplice ? 'Structure: one killer + one accomplice, 5-question closing report.' : '',
     `Set the top-level field "difficulty": ${level.level} (scale 1–10; this is "${level.tierLabel}", about ${level.estimatedMinutes} of play). Size the case to match.`,

@@ -38,7 +38,7 @@ src/
     scenario.ts        Authoring schema: Scenario, DocumentItem, ClueNode, ConnectionRule, DeductionQuestion…
     game.ts            Runtime/persisted state: BoardCard, Connection, CaseProgress, Viewport…
   engine/              Pure, UI-free game logic
-    richText.ts        Parses [[clueId|phrase]] markup in document text
+    richText.ts        Plain document text: sentence splitting and clue phrase matching
     rules.ts           Connection-rule evaluation (string pairs → unlocks)
     deduction.ts       Template parsing + answer validation
     layout.ts          Card placement, pan/zoom maths, string Bézier paths
@@ -122,11 +122,13 @@ Saving to the project only works on the local dev server (`scripts/vite-plugin-c
 `src/schema/parseScenario.ts` is the single entry point for case data that hasn't been checked yet:
 
 1. **Shape**: the Zod schema (`src/schema/scenarioSchema.ts`), which mirrors `src/types/scenario.ts`. If the two drift apart, the build fails.
-2. **References and playability**: `src/engine/validateScenario.ts`. Ids must be unique, and clue markup must be well-formed. It also simulates a playthrough from the starting documents to confirm that every clue can be found, every envelope can be opened, and every deduction answer can be reached.
+2. **References and playability**: `src/engine/validateScenario.ts`. Ids must be unique, documents must be plain text, and every clue's `matchPhrases` must appear in its source document. It also simulates a playthrough from the starting documents to confirm that every clue can be found, every envelope can be opened, and every deduction answer can be reached.
 
 Authoring conventions:
 
-- **Clue phrases**: write `[[clueId|visible phrase]]` inside document text. The clue's `sourceDocumentId` must be that document.
+- **Plain documents, matched clues**: documents are plain text with no markup, and the player sees nothing highlighted. Each clue lists `matchPhrases`: 1–3 phrases copied exactly from the text of its `sourceDocumentId`. The player pins any sentence (click) or any selection (**Add to board**). A pin from that document that contains a phrase, or covers at least 60% of it, becomes that clue's card (ignoring case, accents and punctuation); anything else becomes a `note_…` card. Rules and the report use only clue cards. On the board, every card looks the same and shows the player's own text.
+  - Older cases with inline `[[clueId|phrase]]` markup are converted when loaded: the markup is removed and each phrase is added to that clue's `matchPhrases`.
+  - The validator warns when two clues share one sentence (one click pins one clue).
 - **Sealed documents**: set `envelopeId`. The document unlocks when a rule with `effects.unlockEnvelopeIds` fires, and that rule must use clues found before the envelope opens.
 - **Rules**: every `when.allOf` pair must be tied with string; for `when.anyOf`, at least one pair. A rule with no effects shows an "insight" toast.
 - **Deduction**: `{{questionId}}` blanks in `template`. `source: 'suspect'` lists every suspect; `source: 'clue'` lists only the clues the player has pinned.
@@ -147,7 +149,6 @@ These fields are optional too. Older cases are unaffected.
 
 - **Passcode envelopes**: `envelopes[].passcode: { prompt, code, hint?, sources?, solution? }`, or the flat form `"passcode": "8103", "passcodePrompt": "…"`. The code field sits on the locked envelope. Only the exact code opens it; no rule can. Matching ignores case, diacritics, spaces and `- _ . / :`, so `" 81-03 "` matches `8103`. A wrong code shakes the field; the hint can be revealed after 2 wrong tries. `sources` lists the 2+ documents the code is worked out from; `solution` explains it on the Case Closed screen. The validator rejects a code printed ready-made anywhere outside its envelope or in a clue, fewer than 2 sources, and a rule that opens a passcode envelope.
 - **Envelope text**: a locked envelope shows its title, label and `sealedText` (a short atmospheric line, ≤ 160 characters). `hint` is optional and hidden behind **Need a hint?**; hints used are counted on the Case Closed screen. The validator warns when the text tells the player what to combine.
-- **Background noise**: 40–50% of clues should be realistic details used in no rule and no answer. The validator warns below 40%.
 - **Chained acts**: a rule may use clues from an earlier envelope (Act 2 clues open Act 3, and so on). The validator plays the case act by act and prints the order (`npm run case:validate`). It rejects only dead ends: circular rules, and an envelope sealed inside one that never opens.
 - **Red herrings**: `clues[].isRedHerring: true`. Hidden during play. The Case Closed screen lists them under *Red herrings · you chased X of Y*, next to *Leads that cracked it*. The validator rejects a red herring used as a deduction answer and warns if one is used in an envelope rule.
 - **Anti-guessing report**: `deduction.maxAttempts` (1–10, default unlimited).
@@ -211,8 +212,9 @@ computer and phone sees the same library. To connect the game, set
 
 ## Controls
 
-- Click a highlighted phrase to pin it as a clue card. Clicking it again won't
-  create a duplicate.
+- Click any sentence, table cell or form value in a document to pin it. Or select
+  any words and press **Add to board**. Pinning the same thing twice won't create
+  a duplicate.
 - Drag a card to move it. Drag the background to pan. Use the scroll wheel or a
   pinch to zoom; a two-finger trackpad scroll pans.
 - Click a card's red pin, then another card, to tie a string. Press `Esc` to

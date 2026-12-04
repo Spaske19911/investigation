@@ -1,0 +1,1092 @@
+{
+  "id": "tiha-smrt-u-sanatorijumu-borjak",
+  "episode": 20,
+  "difficulty": 10,
+  "title": "Tiha smrt u sanatorijumu 'Borjak'",
+  "tagline": "Penzionisani sudski veštak pronađen mrtav u zaključanoj sobi planinskog sanatorijuma bez tragova nasilja. Sedam osumnjičenih, mnoštvo tragova, pet zapečaćenih dosijea i šifrovana arhiva iz 2011. godine.",
+  "setting": "Planinski sanatorijum 'Borjak', Tara · 18. novembar",
+  "briefing": [
+    "U 07:15, 18. novembra, dežurna sestra u privatnom rehabilitacionom centru 'Borjak' na Tari zatekla je penzionisanog sudskog veštaka i arhivara Miodraga Krsmanovića (71) mrtvog u njegovom apartmanu broj 12.",
+    "Vrata apartmana bila su zaključana iznutra, prozori zatvoreni, a na telu nije bilo nikakvih povreda. Lokalni lekar je prvobitno upisao prirodnu smrt usled zastoja srca, ali je Miodragov sin zahtevao hitnu istragu jer je njegov otac dan ranije najavio da nosi zapečaćenu arhivu u Tužilaštvo."
+  ],
+  "victim": {
+    "name": "Miodrag Krsmanović",
+    "description": "71. Penzionisani sudski veštak za medicinsku i građevinsku dokumentaciju. Boravio je u sanatorijumu 'Borjak' radi oporavka posle operacije kuka."
+  },
+  "suspects": [
+    {
+      "id": "katarina",
+      "name": "Dr Katarina Vasić",
+      "role": "Kardiolog i gostujući konsultant sanatorijuma",
+      "description": "Pregledala je Miodraga uveče u 20:30 i prepisala mu terapiju za pritisak. Tvrdi da je u 21:15 otišla u svoju vikendicu na Mitrovcu.",
+      "involvement": "killer"
+    },
+    {
+      "id": "relja",
+      "name": "Relja Bogdanović",
+      "role": "Direktor i suvlasnik sanatorijuma 'Borjak'",
+      "description": "Vodi ustanovu poslednjih šest godina. Tvrdi da je celu noć proveo u upravnoj zgradi sređujući godišnji završni račun.",
+      "involvement": "accomplice"
+    },
+    {
+      "id": "stefan",
+      "name": "Stefan Krsmanović",
+      "role": "Žrtvin mlađi sin i vlasnik građevinske firme",
+      "description": "Posvađao se sa ocem u 18:00 u lobiju jer je Miodrag odbio da mu bude žirant za kredit od 400.000 evra.",
+      "involvement": "red-herring"
+    },
+    {
+      "id": "nadja",
+      "name": "Nađa Simić",
+      "role": "Glavna medicinska sestra u noćnoj smeni",
+      "description": "Podelila je večernju terapiju svim pacijentima u 21:00. Tvrdi da je Miodrag u tom trenutku bio potpuno priseban.",
+      "involvement": "innocent"
+    },
+    {
+      "id": "vuk",
+      "name": "Vuk Todorović",
+      "role": "Advokat i bivši Miodragov saradnik",
+      "description": "Posetio je Miodraga u 17:00 tražeći da mu vrati stare spise iz 2011. godine. Tvrdi da je u 19:00 krenuo nazad za Beograd.",
+      "involvement": "red-herring"
+    },
+    {
+      "id": "jelena",
+      "name": "Jelena Milić",
+      "role": "Domarka i tehničarka kotlarnice sanatorijuma",
+      "description": "Dežurala je u tehničkoj službi tokom noći. Tvrdi da je centralni sistem grejanja radio u automatskom režimu.",
+      "involvement": "innocent"
+    },
+    {
+      "id": "danilo",
+      "name": "Danilo Rakić",
+      "role": "Pacijent u susednom apartmanu broj 14",
+      "description": "Penzionisani apotekar. Tvrdi da je zbog nesanice čitao do ponoći i nije čuo nikakvu buku iz sobe 12.",
+      "involvement": "innocent"
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc-police",
+      "kind": "police-report",
+      "title": "Zapisnik sa uviđaja — Apartman 12, Sanatorijum 'Borjak'",
+      "tabLabel": "Policijski izveštaj",
+      "issuer": "MUP Srbije · PU Užice — Odeljenje kriminalističke policije",
+      "reference": "UE-1118-BO",
+      "date": "18. novembar, 10:40",
+      "classification": "Strogo poverljivo",
+      "blocks": [
+        {
+          "type": "fields",
+          "fields": [
+            {
+              "label": "Preminuli",
+              "value": "Miodrag Krsmanović, 71"
+            },
+            {
+              "label": "Mesto događaja",
+              "value": "Apartman 12, II sprat, Sanatorijum 'Borjak'"
+            },
+            {
+              "label": "Prijavio",
+              "value": "Direktor Relja Bogdanović, 07:30"
+            },
+            {
+              "label": "Inspektor",
+              "value": "Inspektor Rade Komnenović"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Zatečeno stanje u apartmanu"
+        },
+        {
+          "type": "paragraph",
+          "text": "Telo je zatečeno u krevetu u pamučnoj pidžami, bez znakova borbe, povreda ili nasilnog ulaska. Ulazna vrata su bila zaključana leptir-bravom iznutra, dok se kartica-ključ nalazila na stočiću pored slomljenih naočara za čitanje i poluprazne šolje čaja od kamilice."
+        },
+        {
+          "type": "paragraph",
+          "text": "Uviđajna ekipa je konstatovala da je u apartmanu 12 bilo neuobičajeno zagušljivo i toplo (izmerena temperatura 31,5 °C u 10:40), dok je na noćnom stočiću stajala prazna plastična čašica za terapiju sa tragom belog praha."
+        },
+        {
+          "type": "paragraph",
+          "text": "Na polici iznad radnog stola Miodrag je držao svoje lične arhive: devet zelenih registratora, šest plavih registratora i četiri crvena registratora, dok je pregrada za žute registratore bila potpuno prazna. U putnoj torbi pronađen je prazan kožni omot 'Predmet 2011-K', dok su fascikle sa originalnim veštačenjima nestale iz metalne kasete u ormanu koja nije bila obijena."
+        },
+        {
+          "type": "note",
+          "text": "Sistem centralnog grejanja u krilu B kontroliše se digitalno preko glavnog servera u upravnoj zgradi; zidni termostat u sobi (model Siemens RAA21) je samo pasivni senzor. — R.K."
+        },
+        {
+          "type": "stamp",
+          "text": "Sumnjiva smrt — Istraga u toku",
+          "tone": "red"
+        },
+        {
+          "type": "signature",
+          "name": "R. Komnenović",
+          "role": "Inspektor kriminalističke policije"
+        }
+      ]
+    },
+    {
+      "id": "doc-transcript",
+      "kind": "transcript",
+      "title": "Zapisnici o saslušanju osoblja, porodice i gostiju",
+      "tabLabel": "Saslušanja",
+      "issuer": "PU Užice · Kriminalistička policija",
+      "reference": "UE-1118-BO / SAS-01",
+      "date": "18. novembar",
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Saslušanje 1 — Dr Katarina Vasić (kardiolog) · 12:10"
+        },
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Komnenović",
+              "text": "Doktorko Vasić, vi ste poslednji pregledali Miodraga sinoć oko 20:30."
+            },
+            {
+              "speaker": "Dr K. Vasić",
+              "text": "Gospodin Krsmanović je imao pritisak 165/95, pa sam mu u terapiju uvela beta-blokator i blagi diuretik, a u 21:15 sam sela u svoj 'Audi A4' i otišla u vikendicu na Mitrovcu. Nijedan lek koji sam prepisala ne može izazvati smrt."
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "heading",
+          "text": "Saslušanje 2 — Relja Bogdanović (direktor sanatorijuma) · 13:05"
+        },
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "Komnenović",
+              "text": "Zašto je u apartmanu 12 temperatura bila preko trideset stepeni, a dokumenta iz ormana nestala bez obijanja?"
+            },
+            {
+              "speaker": "R. Bogdanović",
+              "text": "Senzor grejanja u sobi 12 verovatno se pokvario zbog starih instalacija iz 2004. godine, a rezervni ključ ormana stoji u fioci na recepciji. Ja od 20:00 do jutra nisam izlazio iz upravne zgrade jer sam spremao završni račun sa knjigovođom."
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "heading",
+          "text": "Saslušanje 3 — Stefan Krsmanović (sin) i Vuk Todorović (advokat) · 14:00"
+        },
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "S. Krsmanović",
+              "text": "Jesam vikao na oca u 18:00 u lobiju da će nas njegov inat sve uništiti zbog kredita, ali sam u 18:45 krenuo ka Bajinoj Bašti i večerao sa partnerom u restoranu 'Drina' do 22:30."
+            }
+          ]
+        },
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "V. Todorović",
+              "text": "Tražio sam od Miodraga da mi vrati spise iz 2011. jer bivši klijent preti tužbom, ali mi ih nije dao i ja sam u 19:00 krenuo nazad za Beograd preko Debelog brda."
+            }
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "heading",
+          "text": "Saslušanje 4 — Sestra Nađa Simić, domarka Jelena i komšija Danilo · 15:10"
+        },
+        {
+          "type": "dialogue",
+          "lines": [
+            {
+              "speaker": "N. Simić",
+              "text": "U 21:00 sam Miodragu odnela čašicu sa lekovima koje je dr Vasić upisala u karton, popio ih je predamnom i zaključao vrata. Kasnije sam u 23:30 obilazila sprat i sve je bilo mirno."
+            },
+            {
+              "speaker": "J. Milić",
+              "text": "Kotlarnica na pelet je celu noć radila na standardnih 65 stepeni, niko nije silazio u podrum posle 19:00."
+            },
+            {
+              "speaker": "D. Rakić",
+              "text": "Kao bivši apotekar primetio sam da je Miodrag pre podne uzimao i svoje biljne kapi za cirkulaciju, a uveče sam čitao roman do ponoći i nisam čuo korake u hodniku."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-tech-logs",
+      "kind": "phone-log",
+      "title": "Evidencija sistema grejanja, elektronskih brava i kamera",
+      "tabLabel": "Tehnički logovi",
+      "issuer": "Tehnička služba 'Borjak' / Telekom Srbija",
+      "reference": "TECH-BO-1118",
+      "date": "17. novembar, 17:00 – 18. novembar, 07:30",
+      "blocks": [
+        {
+          "type": "table",
+          "columns": [
+            "Vreme",
+            "Sistem / Izvor",
+            "Lokacija",
+            "Zapis sa servera"
+          ],
+          "rows": [
+            [
+              "18:42",
+              "Rampa izlaza sanatorijuma",
+              "Glavna kapija",
+              "Vozilo BG-1944-TX (Stefan Krsmanović) napustilo kompleks ka Bajinoj Bašti"
+            ],
+            [
+              "19:03",
+              "Bazna stanica Telekom — Debelo brdo",
+              "Put ka Valjevu / BG",
+              "Mobilni telefon Vuka Todorovića registrovan 28 km od sanatorijuma u pravcu Beograda"
+            ],
+            [
+              "21:04",
+              "Čitač kartice #04 (Nađa Simić)",
+              "Vrata apartmana 12",
+              "Ulazak i izlazak medicinske sestre nakon večernje terapije"
+            ],
+            [
+              "21:38",
+              "Konzola BMS grejanja (Admin nalog)",
+              "Upravna zgrada — Terminal 1",
+              "Ručno podešena ciljna temperatura za zonu Apartman 12 na 34,0 °C, bez izmene za ostale sobe"
+            ],
+            [
+              "22:15",
+              "Master kartica #01 (Uprava)",
+              "Vrata apartmana 12",
+              "Otključavanje vrata apartmana 12 na 3 minuta; log brisanja događaja pokrenut u 06:50"
+            ],
+            [
+              "23:12",
+              "Wi-Fi ruter krila B",
+              "Hodnik II sprata",
+              "Tablet Danila Rakića (apartman 14) aktivan na mreži do 00:15"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Automatika zgrade beleži da je ciljna temperatura za apartman 12 ručno podignuta na 34 stepena sa terminala u upravnoj zgradi, dok su sve ostale sobe ostale na 21 °C."
+        },
+        {
+          "type": "note",
+          "text": "Master kartica #01 fizički stoji u sefu u kancelariji direktora Relje Bogdanovića i ne koristi se za redovno čišćenje. — R.K."
+        }
+      ]
+    },
+    {
+      "id": "doc-alibi-checks",
+      "kind": "receipt",
+      "title": "Provera alibija, računi i kretanje vozila",
+      "tabLabel": "Provera alibija",
+      "issuer": "PU Užice · Operativna provera",
+      "reference": "UE-1118-BO / OP-02",
+      "date": "18. novembar",
+      "blocks": [
+        {
+          "type": "section",
+          "title": "Restoran 'Drina', Bajina Bašta · Fiskalni račun i kamere",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Snimak kamera restorana u Bajinoj Bašti (32 km od sanatorijuma) i fiskalni račun na 6.450 RSD plaćeni karticom potvrđuju da je Stefan bio tamo od 19:20 do 22:45."
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": "Naplatna rampa Preljina · Putevi Srbije",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Evidencija elektronske naplate putarine beleži prolazak vozila advokata Vuka Todorovića u 21:18 ka Beogradu, što isključuje povratak na Taru."
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": "Kamera raskrsnice Mitrovac · Nacionalni park Tara",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Vozilo dr Katarine Vasić nije prošlo raskrsnicu ka Mitrovcu u 21:15 — kamera na izlazu iz sanatorijuma snimila je njen odlazak tek u 22:28."
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": "Knjigovodstvena agencija 'Bilans', Užice · Izjava",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Knjigovođa potvrđuje da sa direktorom Reljom Bogdanovićem nije imao zakazan rad na završnom računu tokom noći 17. novembra."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-autopsy",
+      "kind": "forensic",
+      "title": "Obdukcioni i toksikološki nalaz Instituta za sudsku medicinu",
+      "tabLabel": "Obdukcioni nalaz",
+      "issuer": "Institut za sudsku medicinu · Beograd",
+      "reference": "ISM-2026-883",
+      "date": "19. novembar, 11:00",
+      "envelopeId": "env-part2",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Detaljnom obdukcijom isključena je spontana srčana smrt. U krvi i želudačnom sadržaju Miodraga Krsmanovića utvrđena je terapijska doza leka 'Propranolol', ali i visoka koncentracija leka 'Nifedipin' uz tešku dehidrataciju i tragove kamilice i šećera u želucu."
+        },
+        {
+          "type": "paragraph",
+          "text": "Istovremena primena visoke doze 'Propranolola' i 'Nifedipina' kod pacijenta izloženog temperaturi od 34 °C izaziva nagli pad pritiska, blokadu znojenja i fatalni toplotni kolaps srca bez spoljnih tragova, dok u zvaničnom terapijskom listu sestre Nađe 'Nifedipin' uopšte nije bio upisan."
+        }
+      ]
+    },
+    {
+      "id": "doc-pharmacy",
+      "kind": "receipt",
+      "title": "Apotekarski protokol i medicinski karton iz Doma zdravlja",
+      "tabLabel": "Medicinski karton",
+      "issuer": "RFZO Centralni registar / Apoteka 'Tara'",
+      "reference": "RFZO-9941-KRS",
+      "date": "19. novembar, 14:30",
+      "envelopeId": "env-part3",
+      "blocks": [
+        {
+          "type": "section",
+          "title": "Izvod iz zdravstvenog kartona Miodraga Krsmanovića",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "U elektronskom kartonu na vrhu stoji crveno upozorenje iz 2018. godine: 'STROGO ZABRANJEN NIFEDIPIN — teška hipotenzivna reakcija i bradikardija u kombinaciji sa beta-blokatorima'."
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": "Evidencija izdavanja lekova · Apoteka 'Tara', Bajina Bašta",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Privatni recept za jednu kutiju leka 'Nifedipin 20 mg' izdat je 16. novembra uz pečat i faksimil dr Katarine Vasić, a kutija nije zavedena u apoteci sanatorijuma 'Borjak'."
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "title": "Nabavka redovne terapije · Apoteka sanatorijuma",
+          "variant": "slip",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "Sanatorijum 'Borjak' poslednjih šest meseci nije nabavljao lek 'Nifedipin' u svojoj internoj apoteci."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doc-ministry",
+      "kind": "letter",
+      "title": "Nacrt rešenja Ministarstva zdravlja i građevinske inspekcije",
+      "tabLabel": "Inspekcijski nalaz",
+      "issuer": "Ministarstvo zdravlja RS · Sektor za inspekcijske poslove",
+      "reference": "MZ-INSP-409/26",
+      "date": "17. novembar",
+      "envelopeId": "env-part4",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Kopija poverljivog nalaza pronađena u šifrovanom mejlu koji je Miodrag Krsmanović pripremio za slanje Tužilaštvu 18. novembra ujutru:"
+        },
+        {
+          "type": "paragraph",
+          "text": "Veštačenjem je utvrđeno da je direktor Relja Bogdanović falsifikovao protivpožarnu i sanitarnu dozvolu sanatorijuma 'Borjak' i prao novac preko fiktivnih rehabilitacija, zbog čega je ustanovi pretilo trajno zatvaranje i oduzimanje imovine."
+        }
+      ]
+    },
+    {
+      "id": "doc-archive-2011",
+      "kind": "forensic",
+      "title": "Šifrovana digitalna arhiva 'Predmet 2011-K'",
+      "tabLabel": "Šifrovana arhiva",
+      "issuer": "Sektor za visokotehnološki kriminal · MUP Srbije",
+      "reference": "VTK-2026-1118",
+      "date": "20. novembar, 09:15",
+      "envelopeId": "env-part5",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Na Miodragovom rezervnom USB disku zašivenom u postavu kaputa pronađena je zaključana arhiva 'Predmet 2011-K', zajedno sa rukom pisanom podsetnicom u futroli diska."
+        },
+        {
+          "type": "paragraph",
+          "text": "Na cedulji u futroli USB diska piše Miodragovim rukopisom: 'Šifra arhive uvek prati redosled polica iznad mog stola: plava, crvena, žuta, zelena'."
+        },
+        {
+          "type": "note",
+          "text": "Digitalna arhiva zahteva ručni unos četvorocifrene šifre dobijene po pravilu sa cedulje. — R.K."
+        }
+      ]
+    },
+    {
+      "id": "doc-2011-truth",
+      "kind": "letter",
+      "title": "Sadržaj 'Predmeta 2011-K' — Izveštaj o smrti pacijenta J. Lukića",
+      "tabLabel": "Dosije 2011-K",
+      "issuer": "Sudsko-medicinski odbor · Arhiva Miodraga Krsmanovića",
+      "reference": "SMO-2011-77",
+      "date": "14. maj 2011.",
+      "envelopeId": "env-part6",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Originalni obdukcioni i klinički spisi koje je Miodrag Krsmanović ponovo otvorio pre odlaska u sanatorijum 'Borjak':"
+        },
+        {
+          "type": "paragraph",
+          "text": "Godine 2011. dr Katarina Vasić je na klinici u Beogradu pogrešnom dozom leka izazvala smrt pacijenta Jovana Lukića, a potom falsifikovala otpusnu listu kako bi prikrila lekarsku grešku; Miodrag Krsmanović je pronašao originalni laboratorijski nalaz kojim bi joj trajno bila oduzeta licenca i pretila zatvorska kazna."
+        }
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "id": "c_butterfly_lock",
+      "label": "Vrata zaključana leptir-bravom iznutra",
+      "detail": "Kartica-ključ stajala na noćnom stočiću.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "zaključana leptir-bravom iznutra"
+      ]
+    },
+    {
+      "id": "c_reading_glasses",
+      "label": "Slomljene naočare za čitanje pored šolje čaja",
+      "detail": "Pronađene na stočiću pored kreveta.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "slomljenih naočara za čitanje"
+      ]
+    },
+    {
+      "id": "c_room_temp",
+      "label": "Temperatura u sobi 12 izmerena 31,5 °C",
+      "detail": "Neuobičajeno zagušljivo i toplo ujutru.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "izmerena temperatura 31,5 °C u 10:40"
+      ]
+    },
+    {
+      "id": "c_pill_cup",
+      "label": "Prazna čašica za terapiju sa belim prahom",
+      "detail": "Stajala pored poluprazne čaše vode.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "prazna plastična čašica za terapiju sa tragom belog praha"
+      ]
+    },
+    {
+      "id": "c_binder_colors",
+      "label": "Polica: 9 zelenih, 6 plavih, 4 crvena, 0 žutih",
+      "detail": "Raspored registratora iznad radnog stola žrtve.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "devet zelenih registratora, šest plavih registratora i četiri crvena registratora, dok je pregrada za žute registratore bila potpuno prazna"
+      ]
+    },
+    {
+      "id": "c_missing_folder",
+      "label": "Fascikla 'Predmet 2011-K' nestala iz ormana",
+      "detail": "Metalna kaseta otvorena bez obijanja brave.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-police",
+      "matchPhrases": [
+        "fascikle sa originalnim veštačenjima nestale iz metalne kasete u ormanu"
+      ]
+    },
+    {
+      "id": "c_katarina_stmt",
+      "label": "Dr Vasić: 'Dala sam beta-blokator i otišla'",
+      "detail": "Tvrdi da je napustila sanatorijum u 21:15 ka Mitrovcu.",
+      "category": "alibi",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "katarina"
+      ],
+      "matchPhrases": [
+        "Gospodin Krsmanović je imao pritisak 165/95, pa sam mu u terapiju uvela beta-blokator i blagi diuretik"
+      ]
+    },
+    {
+      "id": "c_relja_stmt",
+      "label": "Relja: 'Senzor se pokvario, nisam izlazio'",
+      "detail": "Direktor krivi stare instalacije iz 2004. godine.",
+      "category": "alibi",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "relja"
+      ],
+      "matchPhrases": [
+        "Senzor grejanja u sobi 12 verovatno se pokvario zbog starih instalacija iz 2004. godine"
+      ]
+    },
+    {
+      "id": "c_stefan_fight",
+      "label": "Stefan vikao na oca u 18:00 zbog kredita",
+      "detail": "Porodična svađa u lobiju služi kao lažni trag.",
+      "category": "statement",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "stefan"
+      ],
+      "isRedHerring": true,
+      "matchPhrases": [
+        "Jesam vikao na oca u 18:00 u lobiju da će nas njegov inat sve uništiti zbog kredita"
+      ]
+    },
+    {
+      "id": "c_vuk_visit",
+      "label": "Advokat Vuk tražio spise iz 2011. u 17:00",
+      "detail": "Poseta advokata zbog tužbe služi kao lažni trag.",
+      "category": "statement",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "vuk"
+      ],
+      "isRedHerring": true,
+      "matchPhrases": [
+        "Tražio sam od Miodraga da mi vrati spise iz 2011. jer bivši klijent preti tužbom"
+      ]
+    },
+    {
+      "id": "c_nadja_meds",
+      "label": "Nađa dala terapiju u 21:00, Miodrag bio dobro",
+      "detail": "Potvrđuje da je žrtva bila živa u 21:00.",
+      "category": "statement",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "nadja"
+      ],
+      "matchPhrases": [
+        "U 21:00 sam Miodragu odnela čašicu sa lekovima koje je dr Vasić upisala u karton"
+      ]
+    },
+    {
+      "id": "c_jelena_boiler",
+      "label": "Kotlarnica radila na 65 °C tokom cele noći",
+      "detail": "Tehnički podatak o radu pelet kotla.",
+      "category": "statement",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "jelena"
+      ],
+      "matchPhrases": [
+        "Kotlarnica na pelet je celu noć radila na standardnih 65 stepeni"
+      ]
+    },
+    {
+      "id": "c_danilo_note",
+      "label": "Danilo video da Miodrag pije biljne kapi",
+      "detail": "Svedočenje komšije iz apartmana broj 14.",
+      "category": "statement",
+      "sourceDocumentId": "doc-transcript",
+      "suspectIds": [
+        "danilo"
+      ],
+      "matchPhrases": [
+        "Kao bivši apotekar primetio sam da je Miodrag pre podne uzimao i svoje biljne kapi za cirkulaciju"
+      ]
+    },
+    {
+      "id": "c_stefan_gate",
+      "label": "Rampa: Stefanovo vozilo izašlo u 18:42",
+      "detail": "Beleška sa glavne kapije sanatorijuma.",
+      "category": "location",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "stefan"
+      ],
+      "matchPhrases": [
+        "Vozilo BG-1944-TX (Stefan Krsmanović) napustilo kompleks ka Bajinoj Bašti"
+      ]
+    },
+    {
+      "id": "c_vuk_tower",
+      "label": "Bazna stanica: Vuk bio 28 km daleko u 19:03",
+      "detail": "Signal na Debelom brdu potvrđuje njegov odlazak.",
+      "category": "location",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "vuk"
+      ],
+      "isRedHerring": true,
+      "matchPhrases": [
+        "Mobilni telefon Vuka Todorovića registrovan 28 km od sanatorijuma u pravcu Beograda"
+      ]
+    },
+    {
+      "id": "c_nadja_card",
+      "label": "Kartica #04: sestra Nađa ušla u sobu u 21:04",
+      "detail": "Zapis čitača vrata prilikom podele terapije.",
+      "category": "location",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "nadja"
+      ],
+      "matchPhrases": [
+        "Ulazak i izlazak medicinske sestre nakon večernje terapije"
+      ]
+    },
+    {
+      "id": "c_heat_override",
+      "label": "Grejanje sobe 12 podignuto na 34 °C u 21:38",
+      "detail": "Komanda poslata sa admin terminala u upravnoj zgradi.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "relja"
+      ],
+      "matchPhrases": [
+        "Ručno podešena ciljna temperatura za zonu Apartman 12 na 34,0 °C, bez izmene za ostale sobe"
+      ]
+    },
+    {
+      "id": "c_master_entry",
+      "label": "Master kartica #01 otvorila sobu 12 u 22:15",
+      "detail": "Kartica iz direktorovog sefa korišćena noću.",
+      "category": "location",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "relja",
+        "katarina"
+      ],
+      "matchPhrases": [
+        "Otključavanje vrata apartmana 12 na 3 minuta; log brisanja događaja pokrenut u 06:50"
+      ]
+    },
+    {
+      "id": "c_danilo_wifi",
+      "label": "Wi-Fi log: Danilov tablet aktivan do 00:15",
+      "detail": "Mrežni zapis iz susednog apartmana 14.",
+      "category": "location",
+      "sourceDocumentId": "doc-tech-logs",
+      "suspectIds": [
+        "danilo"
+      ],
+      "matchPhrases": [
+        "Tablet Danila Rakića (apartman 14) aktivan na mreži do 00:15"
+      ]
+    },
+    {
+      "id": "c_stefan_alibi",
+      "label": "Kamere i račun: Stefan bio u Bajinoj Bašti",
+      "detail": "Snimak restorana od 19:20 do 22:45 oslobađa sina.",
+      "category": "location",
+      "sourceDocumentId": "doc-alibi-checks",
+      "suspectIds": [
+        "stefan"
+      ],
+      "isRedHerring": true,
+      "matchPhrases": [
+        "Snimak kamera restorana u Bajinoj Bašti (32 km od sanatorijuma) i fiskalni račun na 6.450 RSD plaćeni karticom potvrđuju da je Stefan bio tamo od 19:20 do 22:45"
+      ]
+    },
+    {
+      "id": "c_vuk_toll",
+      "label": "Naplatna rampa Preljina: Vuk prošao u 21:18",
+      "detail": "Elektronska naplata potvrđuje da se nije vraćao.",
+      "category": "location",
+      "sourceDocumentId": "doc-alibi-checks",
+      "suspectIds": [
+        "vuk"
+      ],
+      "isRedHerring": true,
+      "matchPhrases": [
+        "Evidencija elektronske naplate putarine beleži prolazak vozila advokata Vuka Todorovića u 21:18 ka Beogradu"
+      ]
+    },
+    {
+      "id": "c_katarina_car",
+      "label": "Kamera izlaza: dr Vasić otišla tek u 22:28",
+      "detail": "Snimak ruši njenu tvrdnju da je otišla u 21:15.",
+      "category": "location",
+      "sourceDocumentId": "doc-alibi-checks",
+      "suspectIds": [
+        "katarina"
+      ],
+      "matchPhrases": [
+        "Vozilo dr Katarine Vasić nije prošlo raskrsnicu ka Mitrovcu u 21:15 — kamera na izlazu iz sanatorijuma snimila je njen odlazak tek u 22:28"
+      ]
+    },
+    {
+      "id": "c_accountant_note",
+      "label": "Knjigovođa: nije bio zakazan rad te noći",
+      "detail": "Izjava ruši Reljin alibi o završnom računu.",
+      "category": "statement",
+      "sourceDocumentId": "doc-alibi-checks",
+      "suspectIds": [
+        "relja"
+      ],
+      "matchPhrases": [
+        "Knjigovođa potvrđuje da sa direktorom Reljom Bogdanovićem nije imao zakazan rad na završnom računu tokom noći 17. novembra"
+      ]
+    },
+    {
+      "id": "c_caffeine_trace",
+      "label": "U želucu nađeni tragovi kamilice i šećera",
+      "detail": "Poklapa se sa šoljom čaja na noćnom stočiću.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-autopsy",
+      "matchPhrases": [
+        "tragove kamilice i šećera u želucu"
+      ]
+    },
+    {
+      "id": "c_drug_combo",
+      "label": "Obdukcija: smrt od 'Nifedipina' i toplote 34 °C",
+      "detail": "Neupisani lek uz vrućinu izazvao toplotni kolaps.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-autopsy",
+      "suspectIds": [
+        "katarina",
+        "relja"
+      ],
+      "matchPhrases": [
+        "Istovremena primena visoke doze 'Propranolola' i 'Nifedipina' kod pacijenta izloženog temperaturi od 34 °C izaziva nagli pad pritiska, blokadu znojenja i fataln"
+      ]
+    },
+    {
+      "id": "c_allergy_note",
+      "label": "Karton iz 2018: 'Strogo zabranjen Nifedipin'",
+      "detail": "Upozorenje da lek izaziva fatalni pad pritiska.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-pharmacy",
+      "suspectIds": [
+        "katarina"
+      ],
+      "matchPhrases": [
+        "U elektronskom kartonu na vrhu stoji crveno upozorenje iz 2018. godine: 'STROGO ZABRANJEN NIFEDIPIN — teška hipotenzivna reakcija i bradikardija u kombinaciji s"
+      ]
+    },
+    {
+      "id": "c_private_rx",
+      "label": "Recept za 'Nifedipin' sa pečatom dr Vasić",
+      "detail": "Izdat 16. novembra u apoteci van sanatorijuma.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-pharmacy",
+      "suspectIds": [
+        "katarina"
+      ],
+      "matchPhrases": [
+        "Privatni recept za jednu kutiju leka 'Nifedipin 20 mg' izdat je 16. novembra uz pečat i faksimil dr Katarine Vasić"
+      ]
+    },
+    {
+      "id": "c_sanatorium_stock",
+      "label": "Interna apoteka nije nabavljala 'Nifedipin'",
+      "detail": "Lek nije mogao doći iz zaliha sanatorijuma.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-pharmacy",
+      "matchPhrases": [
+        "Sanatorijum 'Borjak' poslednjih šest meseci nije nabavljao lek 'Nifedipin' u svojoj internoj apoteci"
+      ]
+    },
+    {
+      "id": "c_relja_motive",
+      "label": "Miodrag prijavljivao Relju za lažne dozvole",
+      "detail": "Nalaz inspekcije pretio zatvaranjem sanatorijuma.",
+      "category": "motive",
+      "sourceDocumentId": "doc-ministry",
+      "suspectIds": [
+        "relja"
+      ],
+      "matchPhrases": [
+        "Veštačenjem je utvrđeno da je direktor Relja Bogdanović falsifikovao protivpožarnu i sanitarnu dozvolu sanatorijuma 'Borjak' i prao novac preko fiktivnih rehabi"
+      ]
+    },
+    {
+      "id": "c_color_order",
+      "label": "Cedulja: 'Redosled: plava, crvena, žuta, zelena'",
+      "detail": "Pravilo za sastavljanje šifre sa police registratora.",
+      "category": "evidence",
+      "sourceDocumentId": "doc-archive-2011",
+      "matchPhrases": [
+        "Na cedulji u futroli USB diska piše Miodragovim rukopisom: 'Šifra arhive uvek prati redosled polica iznad mog stola: plava, crvena, žuta, zelena'"
+      ]
+    },
+    {
+      "id": "c_katarina_motive",
+      "label": "Miodrag otkrio lažni nalaz dr Vasić iz 2011.",
+      "detail": "Dokaz o lekarskoj grešci i smrti pacijenta Lukića.",
+      "category": "motive",
+      "sourceDocumentId": "doc-2011-truth",
+      "suspectIds": [
+        "katarina"
+      ],
+      "matchPhrases": [
+        "Godine 2011. dr Katarina Vasić je na klinici u Beogradu pogrešnom dozom leka izazvala smrt pacijenta Jovana Lukića, a potom falsifikovala otpusnu listu kako bi "
+      ]
+    }
+  ],
+  "envelopes": [
+    {
+      "id": "env-part2",
+      "title": "Obdukcioni i toksikološki nalaz Instituta",
+      "label": "Deo 2",
+      "hint": "Zapečaćeno — potreban je ključni zaključak o uslovima u sobi ili kretanju osumnjičenih.",
+      "revealText": "Otvoren je nalaz Instituta za sudsku medicinu — smrt nije bila prirodna."
+    },
+    {
+      "id": "env-part3",
+      "title": "Zdravstveni karton i apotekarski protokol",
+      "label": "Deo 3",
+      "hint": "Zapečaćeno — potreban je medicinski zaključak o uzroku kolapsa i večernjoj terapiji.",
+      "revealText": "Otvoren je centralni zdravstveni karton žrtve i evidencija privatnih recepata."
+    },
+    {
+      "id": "env-part4",
+      "title": "Poverljivi nalaz inspekcije za sanatorijum 'Borjak'",
+      "label": "Deo 4",
+      "hint": "Zapečaćeno — potreban je zaključak o zloupotrebi pristupa i sistema u upravnoj zgradi.",
+      "revealText": "Pronađen je nacrt inspekcijskog rešenja koji otkriva zašto je direktor učestvovao u zaveri."
+    },
+    {
+      "id": "env-part5",
+      "title": "Šifrovana digitalna arhiva 'Predmet 2011-K'",
+      "label": "Deo 5",
+      "hint": "Zapečaćeno — potreban je zaključak o poreklu zabranjenog leka i vremenu odlaska lekara.",
+      "revealText": "Pronađen je rezervni USB disk sa šifrovanom kopijom ukradene fascikle iz 2011. godine."
+    },
+    {
+      "id": "env-part6",
+      "title": "Originalni spisi 'Predmeta 2011-K'",
+      "label": "Deo 6",
+      "hint": "Zaštićeno četvorocifrenom šifrom. Pronađi redosled boja i prebroj registratore u dokumentima.",
+      "revealText": "Arhiva je otključana! Otkrivena je tajna iz 2011. godine koja je pokrenula ubistvo.",
+      "passcode": {
+        "prompt": "Unesi četvorocifrenu šifru digitalne arhive Miodraga Krsmanovića:",
+        "code": "6409",
+        "sources": [
+          "doc-police",
+          "doc-archive-2011"
+        ],
+        "solution": "U policijskom zapisniku (doc-police) na polici iznad stola nalazi se 6 plavih, 4 crvena, 0 žutih i 9 zelenih registratora. Cedulja u futroli USB diska (doc-archive-2011) otkriva redosled: plava, crvena, žuta, zelena — što daje šifru 6409."
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "r-open-autopsy",
+      "title": "Sumnja na prirodnu smrt je odbačena",
+      "message": "Grejanje u apartmanu 12 nije se pokvarilo — neko ga je ručno podigao na 34 °C u 21:38, a dr Katarina Vasić je napustila sanatorijum tek u 22:28, više od sat vremena kasnije nego što je tvrdila.",
+      "when": {
+        "anyOf": [
+          [
+            "c_room_temp",
+            "c_heat_override"
+          ],
+          [
+            "c_katarina_stmt",
+            "c_katarina_car"
+          ],
+          [
+            "c_relja_stmt",
+            "c_heat_override"
+          ]
+        ]
+      },
+      "effects": {
+        "unlockEnvelopeIds": [
+          "env-part2"
+        ]
+      }
+    },
+    {
+      "id": "r-open-pharmacy",
+      "title": "Otkriven smrtonosni mehanizam trovanja",
+      "message": "Obdukcija pokazuje da je Miodragu dat 'Nifedipin' koji nije bio na spisku sestre Nađe, kako bi u kombinaciji sa beta-blokatorom i toplotom od 34 °C izazvao tihi toplotni kolaps.",
+      "when": {
+        "anyOf": [
+          [
+            "c_drug_combo",
+            "c_katarina_stmt"
+          ],
+          [
+            "c_drug_combo",
+            "c_nadja_meds"
+          ]
+        ]
+      },
+      "effects": {
+        "unlockEnvelopeIds": [
+          "env-part3"
+        ]
+      }
+    },
+    {
+      "id": "r-open-ministry",
+      "title": "Uloga direktora sanatorijuma je razotkrivena",
+      "message": "Master kartica #01 iz sefa direktora Relje Bogdanovića otvorila je apartman 12 u 22:15, a logovi su brisani sa upravnog terminala.",
+      "when": {
+        "allOf": [
+          [
+            "c_master_entry",
+            "c_heat_override"
+          ],
+          [
+            "c_relja_stmt",
+            "c_master_entry"
+          ]
+        ]
+      },
+      "effects": {
+        "unlockEnvelopeIds": [
+          "env-part4"
+        ],
+        "revealTag": {
+          "clueId": "c_master_entry",
+          "badge": "SAUČESNIK OTKRIVEN"
+        }
+      }
+    },
+    {
+      "id": "r-open-archive",
+      "title": "Trag vodi ka starom predmetu iz 2011.",
+      "message": "Dr Katarina Vasić je privatnim receptom nabavila 'Nifedipin' uprkos crvenom upozorenju u Miodragovom kartonu, a zatim uz pomoć direktorove kartice ušla u sobu 12 pre odlaska u 22:28.",
+      "when": {
+        "allOf": [
+          [
+            "c_private_rx",
+            "c_allergy_note"
+          ],
+          [
+            "c_private_rx",
+            "c_katarina_car"
+          ]
+        ]
+      },
+      "effects": {
+        "unlockEnvelopeIds": [
+          "env-part5"
+        ]
+      }
+    },
+    {
+      "id": "r-innocents-cleared",
+      "title": "Sin Stefan i advokat Vuk su oslobođeni sumnje",
+      "message": "Kamere i račun iz Bajine Bašte potvrđuju alibi Stefana Krsmanovića, dok bazna stanica i naplatna rampa dokazuju da je advokat Vuk Todorović otišao za Beograd.",
+      "when": {
+        "anyOf": [
+          [
+            "c_stefan_fight",
+            "c_stefan_alibi"
+          ],
+          [
+            "c_vuk_visit",
+            "c_vuk_toll"
+          ]
+        ]
+      },
+      "effects": {}
+    }
+  ],
+  "deduction": {
+    "intro": "Popuni konačni izveštaj za tihu smrt sudskog veštaka Miodraga Krsmanovića u sanatorijumu 'Borjak'.",
+    "template": "Glavni izvršilac ubistva: {{killer}}. Saučesnik iz uprave sanatorijuma: {{accomplice}}. Motiv glavnog izvršioca: {{motive}}. Ključni indirektni dokaz protiv izvršioca: {{evidence}}. Nepobitno oslobođena osoba: {{cleared}}.",
+    "questions": [
+      {
+        "id": "killer",
+        "label": "Glavni izvršilac",
+        "source": "suspect",
+        "correctAnswerIds": [
+          "katarina"
+        ],
+        "placeholder": "glavni izvršilac"
+      },
+      {
+        "id": "accomplice",
+        "label": "Saučesnik",
+        "source": "suspect",
+        "correctAnswerIds": [
+          "relja"
+        ],
+        "placeholder": "saučesnik"
+      },
+      {
+        "id": "motive",
+        "label": "Motiv",
+        "source": "clue",
+        "correctAnswerIds": [
+          "c_katarina_motive"
+        ],
+        "placeholder": "motiv"
+      },
+      {
+        "id": "evidence",
+        "label": "Ključni dokaz",
+        "source": "clue",
+        "correctAnswerIds": [
+          "c_private_rx",
+          "c_katarina_car",
+          "c_allergy_note"
+        ],
+        "placeholder": "ključni dokaz"
+      },
+      {
+        "id": "cleared",
+        "label": "Oslobođena osoba",
+        "source": "suspect",
+        "correctAnswerIds": [
+          "stefan",
+          "vuk",
+          "nadja",
+          "jelena",
+          "danilo"
+        ],
+        "placeholder": "oslobođena osoba"
+      }
+    ],
+    "maxAttempts": 3
+  },
+  "solution": {
+    "headline": "Dr Katarina Vasić izazvala je tihi toplotni i srčani kolaps Miodraga Krsmanovića pomoću zabranjenog leka i pregrejane sobe uz pomoć direktora Relje Bogdanovića.",
+    "summary": [
+      "Miodrag Krsmanović je prikupio dokaze za dva različita krivična dela: da je dr Katarina Vasić 2011. godine falsifikovala nalaz o smrti pacijenta nakon lekarske greške, kao i da je direktor Relja Bogdanović falsifikovao dozvole sanatorijuma 'Borjak'.",
+      "Kada su shvatili da Miodrag ujutru nosi oba dosijea u Tužilaštvo, Relja je u 21:38 sa upravnog terminala podigao grejanje samo u apartmanu 12 na 34 °C, dok je dr Vasić podmetnula lek 'Nifedipin' (kupljen na privatni recept) koji u kombinaciji sa beta-blokatorom i vrućinom kod Miodraga izaziva smrtonosni pad pritiska bez ikakvih tragova nasilja.",
+      "U 22:15 su Reljinom master karticom #01 ušli u apartman 12, uzeli originalne fascikle iz ormana i zaključali leptir-bravu iznutra pomoću tanke plastične trake, ali ih je odala kamera na izlazu u 22:28 i zaboravljeni USB disk u postavi Miodragovog kaputa."
+    ]
+  }
+}

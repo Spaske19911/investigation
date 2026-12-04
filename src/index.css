@@ -166,28 +166,23 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
-/* Clue phrases                                                        */
+/* Pinnable document text: looks like plain paper until hovered        */
 /* ------------------------------------------------------------------ */
 
-.clue-mark {
+.doc-pin {
   position: relative;
-  display: inline;
   cursor: pointer;
   border-radius: 2px;
-  padding: 0 2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  background-image: linear-gradient(100deg, rgb(255 214 90 / 0) 0%, rgb(255 214 90 / 0.62) 4%, rgb(255 205 70 / 0.5) 96%, rgb(255 214 90 / 0) 100%);
-  border-bottom: 1.5px dashed rgb(160 30 30 / 0.55);
-  transition: background 150ms, color 150ms;
+  transition: background-color 120ms;
 }
-.clue-mark:hover { background-image: linear-gradient(rgb(255 196 50 / 0.85), rgb(255 196 50 / 0.85)); }
-.clue-mark:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
-.clue-mark[data-extracted='true'] {
-  background-image: linear-gradient(rgb(180 40 40 / 0.1), rgb(180 40 40 / 0.1));
-  border-bottom: 1.5px solid rgb(160 30 30 / 0.55);
-  color: #6b1d1d;
+@media (hover: hover) {
+  .doc-pin:hover { background-color: rgb(255 205 70 / 0.38); }
 }
+.doc-pin:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
+/* What the player pinned themselves (never which sentences matter). */
+.doc-pin[data-pinned] { text-decoration: underline dotted rgb(160 30 30 / 0.55); text-underline-offset: 3px; }
 .clue-fly {
   position: absolute;
   left: 50%;

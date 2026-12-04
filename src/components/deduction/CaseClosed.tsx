@@ -43,7 +43,8 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
 
   const stats = [
     { label: solvedByPlayer ? 'Solved in' : 'Time spent', value: formatDuration(progress.solvedMs ?? progress.elapsedMs ?? 0) },
-    { label: 'Clues found', value: `${progress.extractionOrder.length}/${scenario.clues.length}` },
+    { label: 'Clues found', value: `${scenario.clues.filter((c) => progress.cards[c.id]).length}/${scenario.clues.length}` },
+    { label: 'Cards pinned', value: progress.extractionOrder.length },
     { label: 'Strings tied', value: progress.connections.length },
     { label: 'Envelopes opened', value: `${progress.unlockedEnvelopeIds.length}/${scenario.envelopes.length}` },
     { label: 'Wrong reports', value: progress.strikes },
@@ -132,7 +133,7 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
         </section>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-3 border-t border-ink/25 pt-5 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="mt-8 grid grid-cols-2 gap-3 border-t border-ink/25 pt-5 sm:grid-cols-4 lg:grid-cols-7">
         {stats.map((s) => (
           <div key={s.label}>
             <dt className="text-[10px] tracking-[0.2em] text-ink-soft uppercase">{s.label}</dt>

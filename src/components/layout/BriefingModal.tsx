@@ -1,4 +1,4 @@
-import { Gavel, Highlighter, Mail, Move, Spline, UserRound } from 'lucide-react'
+import { Gavel, MousePointerClick, Mail, Move, Spline, UserRound } from 'lucide-react'
 import { resolveDifficulty } from '../../engine/difficulty'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
@@ -6,7 +6,10 @@ import { DifficultyMeter } from '../shared/DifficultyMeter'
 import { Modal } from '../shared/Modal'
 
 const HOW_TO = [
-  { icon: Highlighter, text: 'Read the documents on the desk. Click highlighted phrases to pin them to the board as clue cards.' },
+  {
+    icon: MousePointerClick,
+    text: 'Read the documents on the desk. Nothing is marked: click any sentence, or select any words and press Add to board, to pin them as cards.',
+  },
   { icon: Move, text: 'Drag cards around the board. Drag the background to pan; scroll or pinch to zoom.' },
   { icon: Spline, text: "Click a card's red pin, then another card, to tie them with red string. Click a string to cut it." },
   { icon: Mail, text: 'Tie the right two facts together and a sealed envelope will open with new evidence.' },

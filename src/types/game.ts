@@ -19,7 +19,12 @@ export interface Size {
 }
 
 export interface BoardCard {
+  /** Card id: the clue's id when the pin matched a clue, otherwise "note_…". */
   clueId: ClueId
+  /** The text the player pinned (older saves may lack it: the clue's label is shown). */
+  excerpt?: string
+  /** Document the text was pinned from. */
+  sourceDocumentId?: DocumentId
   /** Top-left corner in board (world) coordinates. */
   x: number
   y: number

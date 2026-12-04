@@ -1,6 +1,6 @@
 import { KeyRound, Lock, MailOpen } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
-import { cluesInDocument, getDocument } from '../../engine/scenario'
+import { getDocument } from '../../engine/scenario'
 import { useGameStore } from '../../store/gameStore'
 import { useAvailableDocuments, useProgress, useScenario } from '../../store/hooks'
 import type { DeskSelection } from '../../types/game'
@@ -89,8 +89,6 @@ export function DeskView() {
           const { doc } = tab
           const Icon = DOCUMENT_ICONS[doc.kind]
           const unread = !progress.readDocumentIds.includes(doc.id)
-          const clueIds = cluesInDocument(scenario, doc.id)
-          const found = clueIds.filter((id) => progress.cards[id]).length
           return (
             <button
               key={doc.id}
@@ -103,11 +101,6 @@ export function DeskView() {
             >
               <Icon className="size-3.5" />
               {doc.tabLabel}
-              {clueIds.length > 0 && (
-                <span className={`text-[10px] tabular-nums ${found === clueIds.length ? 'text-red-800' : 'opacity-60'}`}>
-                  {found}/{clueIds.length}
-                </span>
-              )}
               {unread && (
                 <span className="absolute -top-1.5 -right-1 rounded-sm bg-pin px-1 text-[9px] font-bold tracking-wider text-white">
                   NEW

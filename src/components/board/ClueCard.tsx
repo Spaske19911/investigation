@@ -1,17 +1,15 @@
-import { StickyNote, X } from 'lucide-react'
+import { Quote, StickyNote, X } from 'lucide-react'
 import { memo, useRef, useState, type PointerEvent } from 'react'
 import { CARD_WIDTH, PIN_OFFSET_Y } from '../../engine/layout'
 import { selectProgress, useGameStore } from '../../store/gameStore'
 import type { BoardCard } from '../../types/game'
-import type { ClueNode } from '../../types/scenario'
-import { CATEGORY_STYLES } from '../shared/meta'
 import { gesture } from './gesture'
 
 interface Props {
   card: BoardCard
-  clue: ClueNode
+  /** The text the player pinned. */
+  text: string
   sourceTitle: string
-  suspectNames: string[]
   connectionCount: number
   /** Stamps from fired rules, e.g. "CONSPIRACY". */
   badges: string[]
@@ -36,9 +34,8 @@ interface DragState {
 
 export const ClueCard = memo(function ClueCard({
   card,
-  clue,
+  text,
   sourceTitle,
-  suspectNames,
   connectionCount,
   badges,
   note,
@@ -68,8 +65,6 @@ export const ClueCard = memo(function ClueCard({
     setEditingNote(false)
   }
 
-  const style = CATEGORY_STYLES[clue.category]
-  const CategoryIcon = style.icon
 
   /** Pin or card clicked while a string is being pulled. */
   const handleConnectClick = () => {
@@ -164,7 +159,7 @@ export const ClueCard = memo(function ClueCard({
                   : ''
           }`}
         >
-          <div className={`absolute inset-x-0 top-0 h-1.5 ${style.band}`} />
+          <div className={`absolute inset-x-0 top-0 h-1.5 bg-stone-500`} />
 
           {badges.length > 0 && (
             <div className="pointer-events-none absolute right-2 bottom-9 z-10 flex flex-col items-end gap-1">
@@ -208,23 +203,19 @@ export const ClueCard = memo(function ClueCard({
           </button>
 
           <div className="px-3.5 pb-3">
-            <div className={`flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] uppercase ${style.text}`}>
-              <CategoryIcon className="size-3" />
-              {style.label}
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-stone-600 uppercase">
+              <Quote className="size-3" />
+              Excerpt
               {connectionCount > 0 && (
                 <span className="ml-auto mr-4 font-sans text-[10px] tracking-normal text-red-800 normal-case">
                   {connectionCount} string{connectionCount > 1 ? 's' : ''}
                 </span>
               )}
             </div>
-            <h3 className="mt-1.5 font-typewriter text-[15px] leading-snug text-ink">{clue.label}</h3>
-            <p className="mt-1 text-[12px] leading-snug text-ink-soft">{clue.detail}</p>
+            <h3 className="mt-1.5 line-clamp-5 font-typewriter text-[14px] leading-snug text-ink" title={text}>
+              “{text}”
+            </h3>
             <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-dashed border-ink/20 pt-2">
-              {suspectNames.map((n) => (
-                <span key={n} className="rounded-sm bg-ink/10 px-1.5 py-px text-[10px] font-medium text-ink">
-                  {n}
-                </span>
-              ))}
               <span className="ml-auto truncate font-mono text-[10px] text-ink-soft/80">{sourceTitle}</span>
             </div>
           </div>

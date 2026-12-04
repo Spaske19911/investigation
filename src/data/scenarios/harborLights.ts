@@ -72,11 +72,11 @@ export const harborLights: Scenario = {
         },
         {
           type: 'paragraph',
-          text: 'Based on body temperature and lividity, the medical examiner places the [[c_tod|time of death between 23:00 and 23:45]] on the night of 13 March.',
+          text: 'Based on body temperature and lividity, the medical examiner places the time of death between 23:00 and 23:45 on the night of 13 March.',
         },
         {
           type: 'paragraph',
-          text: "[[c_noforce|No sign of forced entry: the street door was found locked from the outside with a key]]. Four keys to the building exist, held by the victim, his wife Elena Hale, his business partner Marcus Doyle, and his assistant Nora Finch. The victim's own key was in his coat pocket.",
+          text: "No sign of forced entry: the street door was found locked from the outside with a key. Four keys to the building exist, held by the victim, his wife Elena Hale, his business partner Marcus Doyle, and his assistant Nora Finch. The victim's own key was in his coat pocket.",
         },
         { type: 'heading', text: 'Additional observations' },
         {
@@ -105,7 +105,7 @@ export const harborLights: Scenario = {
             { speaker: 'Calloway', text: 'Mrs Hale, where were you last night?' },
             {
               speaker: 'E. Hale',
-              text: "In Ashford. I was [[c_elena_alibi|at my sister Miriam's house the whole night]]. I drove up after lunch and didn't leave until your officer rang this morning.",
+              text: "In Ashford. I was at my sister Miriam's house the whole night. I drove up after lunch and didn't leave until your officer rang this morning.",
             },
             { speaker: 'Calloway', text: 'When did you last speak to your husband?' },
             { speaker: 'E. Hale', text: 'I texted him before bed. Quarter to eleven, perhaps. He never replied. He often didn’t.' },
@@ -126,7 +126,7 @@ export const harborLights: Scenario = {
             { speaker: 'Calloway', text: 'Where were you between ten and midnight?' },
             {
               speaker: 'M. Doyle',
-              text: "[[c_marcus_alibi|At the Blue Anchor on Wharf Lane until Sal threw me out at closing]]. I was in no state to hit anyone. Check my tab.",
+              text: "At the Blue Anchor on Wharf Lane until Sal threw me out at closing. I was in no state to hit anyone. Check my tab.",
             },
           ],
         },
@@ -172,7 +172,7 @@ export const harborLights: Scenario = {
               'SMS',
               'IN',
               'Elena Hale',
-              '[[c_elena_text|"Still at Miriam\'s in Ashford. Won\'t be back till tomorrow. x"]]',
+              '"Still at Miriam\'s in Ashford. Won\'t be back till tomorrow. x"',
             ],
             ['22:47', 'SMS', 'OUT', 'Elena Hale', '"Fine. We\'ll finish this tomorrow, then."'],
           ],
@@ -211,7 +211,7 @@ export const harborLights: Scenario = {
                 ['', 'TOTAL', '62.50'],
               ],
             },
-            { type: 'paragraph', text: '[[c_bar|Tab closed 23:52 — signed "M. Doyle"]]' },
+            { type: 'paragraph', text: 'Tab closed 23:52 — signed "M. Doyle"' },
             { type: 'paragraph', text: 'Served by: Sal. Mind the steps!' },
           ],
         },
@@ -238,7 +238,7 @@ export const harborLights: Scenario = {
             },
             {
               type: 'paragraph',
-              text: 'Camera log: [[c_toll|Harbor Bridge camera captured KX09 HLE entering Port Calder at 23:10]] on 13 March.',
+              text: 'Camera log: Harbor Bridge camera captured KX09 HLE entering Port Calder at 23:10 on 13 March.',
             },
           ],
         },
@@ -262,7 +262,7 @@ export const harborLights: Scenario = {
         },
         {
           type: 'paragraph',
-          text: 'As requested, [[c_motive|the policy will be cancelled and the benefit to Mrs Hale withdrawn upon your signature at our office on 15 March]]. Until that date the policy remains in full force.',
+          text: 'As requested, the policy will be cancelled and the benefit to Mrs Hale withdrawn upon your signature at our office on 15 March. Until that date the policy remains in full force.',
         },
         {
           type: 'paragraph',
@@ -287,6 +287,7 @@ export const harborLights: Scenario = {
       detail: "Medical examiner's estimate for the night of 13 March.",
       category: 'time',
       sourceDocumentId: 'doc-police',
+      matchPhrases: ['time of death between 23:00 and 23:45'],
     },
     {
       id: 'c_noforce',
@@ -294,6 +295,7 @@ export const harborLights: Scenario = {
       detail: 'Street door locked from outside with a key. Only four keys exist.',
       category: 'evidence',
       sourceDocumentId: 'doc-police',
+      matchPhrases: ['No sign of forced entry: the street door was found locked from the outside with a key'],
       suspectIds: ['elena', 'marcus', 'nora'],
     },
     {
@@ -302,6 +304,7 @@ export const harborLights: Scenario = {
       detail: "Claims she never left her sister's house in Ashford.",
       category: 'alibi',
       sourceDocumentId: 'doc-transcript',
+      matchPhrases: ["at my sister Miriam's house the whole night"],
       suspectIds: ['elena'],
     },
     {
@@ -310,6 +313,7 @@ export const harborLights: Scenario = {
       detail: 'Claims he drank at the Blue Anchor until closing.',
       category: 'alibi',
       sourceDocumentId: 'doc-transcript',
+      matchPhrases: ['At the Blue Anchor on Wharf Lane until Sal threw me out at closing'],
       suspectIds: ['marcus'],
     },
     {
@@ -318,6 +322,7 @@ export const harborLights: Scenario = {
       detail: 'Elena to Victor: won\'t be back till tomorrow.',
       category: 'statement',
       sourceDocumentId: 'doc-phone',
+      matchPhrases: ['"Still at Miriam\'s in Ashford. Won\'t be back till tomorrow. x"'],
       suspectIds: ['elena'],
     },
     {
@@ -326,6 +331,7 @@ export const harborLights: Scenario = {
       detail: 'Blue Anchor tab #44, signed "M. Doyle".',
       category: 'evidence',
       sourceDocumentId: 'doc-receipts',
+      matchPhrases: ['Tab closed 23:52 — signed "M. Doyle"'],
       suspectIds: ['marcus'],
     },
     {
@@ -334,6 +340,7 @@ export const harborLights: Scenario = {
       detail: "Elena's car entering Port Calder, ten minutes from the gallery.",
       category: 'location',
       sourceDocumentId: 'doc-receipts',
+      matchPhrases: ['Harbor Bridge camera captured KX09 HLE entering Port Calder at 23:10'],
       suspectIds: ['elena'],
     },
     {
@@ -342,6 +349,7 @@ export const harborLights: Scenario = {
       detail: 'Victor was cutting Elena out of his life insurance.',
       category: 'motive',
       sourceDocumentId: 'doc-insurance',
+      matchPhrases: ['the policy will be cancelled and the benefit to Mrs Hale withdrawn upon your signature at our office on 15 March'],
       suspectIds: ['elena'],
     },
   ],

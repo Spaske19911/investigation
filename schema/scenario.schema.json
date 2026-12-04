@@ -210,7 +210,18 @@
           },
           "sourceDocumentId": {
             "type": "string",
-            "description": "The document whose text contains this clue’s [[markup]]"
+            "description": "The document whose text contains this clue"
+          },
+          "matchPhrases": {
+            "description": "Required in new cases. 1–3 phrases copied character-for-character from the source document’s text (3–12 words each). A pin from that document that contains one of them, or most of it, becomes this clue.",
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 160
+            }
           },
           "suspectIds": {
             "type": "array",
@@ -536,7 +547,7 @@
             "text": {
               "type": "string",
               "minLength": 1,
-              "description": "Text. Mark a clickable clue phrase inline as [[clueId|visible phrase]]."
+              "description": "Plain text exactly as the player reads it. No markup of any kind."
             }
           },
           "required": [
@@ -555,7 +566,7 @@
             "text": {
               "type": "string",
               "minLength": 1,
-              "description": "Text. Mark a clickable clue phrase inline as [[clueId|visible phrase]]."
+              "description": "Plain text exactly as the player reads it. No markup of any kind."
             }
           },
           "required": [
@@ -584,7 +595,7 @@
                   "value": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Text. Mark a clickable clue phrase inline as [[clueId|visible phrase]]."
+                    "description": "Plain text exactly as the player reads it. No markup of any kind."
                   }
                 },
                 "required": [
@@ -621,7 +632,7 @@
                   "text": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Text. Mark a clickable clue phrase inline as [[clueId|visible phrase]]."
+                    "description": "Plain text exactly as the player reads it. No markup of any kind."
                   }
                 },
                 "required": [
@@ -706,7 +717,7 @@
             "text": {
               "type": "string",
               "minLength": 1,
-              "description": "Text. Mark a clickable clue phrase inline as [[clueId|visible phrase]]."
+              "description": "Plain text exactly as the player reads it. No markup of any kind."
             }
           },
           "required": [

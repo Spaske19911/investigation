@@ -318,7 +318,7 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
   const status = progress?.solved
     ? `Solved${progress.solvedMs != null ? ` · ${formatDuration(progress.solvedMs)}` : ''}`
     : progress && progress.extractionOrder.length > 0
-      ? `${progress.extractionOrder.length}/${scenario.clues.length} clues${elapsed ? ` · ${formatDuration(elapsed)}` : ''}`
+      ? `${progress.extractionOrder.length} card${progress.extractionOrder.length === 1 ? '' : 's'}${elapsed ? ` · ${formatDuration(elapsed)}` : ''}`
       : elapsed
         ? `In progress · ${formatDuration(elapsed)}`
         : 'Not started'

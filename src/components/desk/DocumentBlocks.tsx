@@ -1,5 +1,5 @@
 import type { DocumentBlock, DocumentKind } from '../../types/scenario'
-import { RichTextView } from './RichTextView'
+import { PinnableText } from './PinnableText'
 
 interface Props {
   blocks: DocumentBlock[]
@@ -32,14 +32,14 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
     case 'heading':
       return (
         <h3 className="mt-6 border-b border-ink/25 pb-1 text-[13px] font-bold tracking-[0.18em] uppercase">
-          <RichTextView text={block.text} />
+          <PinnableText text={block.text} whole />
         </h3>
       )
 
     case 'paragraph':
       return (
         <p className="leading-relaxed">
-          <RichTextView text={block.text} />
+          <PinnableText text={block.text} />
         </p>
       )
 
@@ -50,7 +50,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
             <div key={f.label} className="contents">
               <dt className="text-[0.8em] tracking-widest text-ink-soft uppercase">{f.label}</dt>
               <dd>
-                <RichTextView text={f.value} />
+                <PinnableText text={f.value} whole />
               </dd>
             </div>
           ))}
@@ -66,7 +66,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
                 {line.speaker}:
               </span>
               <span>
-                <RichTextView text={line.text} />
+                <PinnableText text={line.text} />
               </span>
             </div>
           ))}
@@ -91,7 +91,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
                 <tr key={r} className="border-b border-ink/10 align-top">
                   {row.map((cell, c) => (
                     <td key={c} className="px-2 py-1.5">
-                      <RichTextView text={cell} />
+                      <PinnableText text={cell} whole />
                     </td>
                   ))}
                 </tr>
@@ -117,7 +117,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
     case 'note':
       return (
         <p className="-rotate-1 pl-6 font-hand text-[1.45rem] leading-tight text-blue-800/90">
-          <RichTextView text={block.text} />
+          <PinnableText text={block.text} />
         </p>
       )
 

@@ -7,7 +7,7 @@ import {
   penaltySeconds,
   type DeductionResult,
 } from '../../engine/deduction'
-import { getClue } from '../../engine/scenario'
+import { cardFace } from '../../engine/scenario'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { DeductionQuestion } from '../../types/scenario'
@@ -107,12 +107,9 @@ function DeductionSheetView({ onSolved }: { onSolved: () => void }) {
         })}
       </p>
 
-      {progress.extractionOrder.length < scenario.clues.length && (
-        <p className="mt-5 text-xs text-ink-soft">
-          Evidence blanks list only clues pinned to your board ({progress.extractionOrder.length}/{scenario.clues.length}{' '}
-          found). Missing something? Keep reading.
-        </p>
-      )}
+      <p className="mt-5 text-xs text-ink-soft">
+        Evidence blanks list the cards on your board. Missing something? Pin it from the documents.
+      </p>
 
       {conflicts.length > 0 && (
         <div className="mt-6 flex items-start gap-3 rounded border-2 border-amber-700/60 bg-amber-600/10 px-4 py-3 text-amber-900">
@@ -235,12 +232,17 @@ function BlankSelect({
   onChange: (value: string) => void
 }) {
   const scenario = useScenario()
-  const order = useProgress().extractionOrder
+  const { extractionOrder: order, cards } = useProgress()
 
   const options =
     question.source === 'suspect'
       ? scenario.suspects.map((s) => ({ id: s.id, label: s.name }))
-      : order.map((id) => ({ id, label: getClue(scenario, id)?.label ?? id }))
+      : order.flatMap((id) => {
+          const card = cards[id]
+          if (!card) return []
+          const text = cardFace(scenario, card).text
+          return [{ id, label: text.length > 70 ? `${text.slice(0, 69)}…` : text }]
+        })
 
   return (
     <label className="relative mx-1 inline-block align-baseline">

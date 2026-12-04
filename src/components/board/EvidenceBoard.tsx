@@ -2,11 +2,10 @@ import { Pin, Spline } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { CARD_HEIGHT, CARD_WIDTH, MAX_ZOOM, MIN_ZOOM, fitViewport, screenToWorld, zoomAt } from '../../engine/layout'
 import { insightPairKeys } from '../../engine/rules'
-import { getClue, getDocument, getSuspect } from '../../engine/scenario'
+import { cardFace, getDocument } from '../../engine/scenario'
 import { selectProgress, useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { Point, Viewport } from '../../types/game'
-import type { ClueCategory } from '../../types/scenario'
 import { BoardControls } from './BoardControls'
 import { BoardFilterBar } from './BoardFilterBar'
 import { ClueCard } from './ClueCard'
@@ -51,21 +50,15 @@ export function EvidenceBoard() {
 
   const cardList = useMemo(() => Object.values(cards), [cards])
   const insightKeys = useMemo(() => insightPairKeys(scenario.rules, triggeredRuleIds), [scenario.rules, triggeredRuleIds])
-  /* Filter: dim cards outside the selected categories / search. */
-  const { categoryCounts, dimmed, matchCount } = useMemo(() => {
-    const counts: Partial<Record<ClueCategory, number>> = {}
+  /* Search: dim cards that don't match (by the pinned text and the player's own notes). */
+  const { dimmed, matchCount } = useMemo(() => {
     const dim = new Set<string>()
     const query = fold(boardFilter.query.trim())
-    const active = query !== '' || boardFilter.categories.length > 0
     for (const card of cardList) {
-      const clue = getClue(scenario, card.clueId)
-      if (!clue) continue
-      counts[clue.category] = (counts[clue.category] ?? 0) + 1
-      const inCategory = boardFilter.categories.length === 0 || boardFilter.categories.includes(clue.category)
-      const inQuery = query === '' || fold(`${clue.label} ${clue.detail} ${cardNotes[card.clueId] ?? ''}`).includes(query)
-      if (!(inCategory && inQuery)) dim.add(card.clueId)
+      const { text } = cardFace(scenario, card)
+      if (query !== '' && !fold(`${text} ${cardNotes[card.clueId] ?? ''}`).includes(query)) dim.add(card.clueId)
     }
-    return { categoryCounts: counts, dimmed: dim, matchCount: active ? cardList.length - dim.size : null }
+    return { dimmed: dim, matchCount: query !== '' ? cardList.length - dim.size : null }
   }, [cardList, scenario, boardFilter, cardNotes])
   const searching = boardFilter.query.trim() !== ''
 
@@ -259,7 +252,7 @@ export function EvidenceBoard() {
   }
 
   const pendingCard = pendingFrom ? cards[pendingFrom] : undefined
-  const pendingClue = pendingFrom ? getClue(scenario, pendingFrom) : undefined
+  const pendingText = pendingCard ? cardFace(scenario, pendingCard).text : undefined
   const grid = 48 * viewport.zoom
 
   return (
@@ -283,15 +276,13 @@ export function EvidenceBoard() {
         style={{ transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`, transformOrigin: '0 0' }}
       >
         {cardList.map((card) => {
-          const clue = getClue(scenario, card.clueId)
-          if (!clue) return null
+          const face = cardFace(scenario, card)
           return (
             <ClueCard
               key={card.clueId}
               card={card}
-              clue={clue}
-              sourceTitle={getDocument(scenario, clue.sourceDocumentId)?.tabLabel ?? ''}
-              suspectNames={(clue.suspectIds ?? []).map((id) => getSuspect(scenario, id)?.name.split(' ')[0] ?? id)}
+              text={face.text}
+              sourceTitle={face.sourceDocumentId ? (getDocument(scenario, face.sourceDocumentId)?.tabLabel ?? '') : ''}
               connectionCount={connectionCounts[card.clueId] ?? 0}
               badges={badgesByClue[card.clueId] ?? NO_BADGES}
               note={cardNotes[card.clueId]}
@@ -320,13 +311,13 @@ export function EvidenceBoard() {
       <div className="pointer-events-none absolute top-3 left-4 z-[9500] flex items-center gap-2 text-[11px] font-semibold tracking-[0.25em] text-stone-500 uppercase">
         <Pin className="size-3.5 text-pin" /> Evidence Board
       </div>
-      {cardList.length > 0 && <BoardFilterBar counts={categoryCounts} matches={matchCount} />}
+      {cardList.length > 0 && <BoardFilterBar matches={matchCount} />}
 
-      {pendingClue && (
+      {pendingText !== undefined && (
         <div className="pointer-events-none absolute bottom-16 left-1/2 z-[9500] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-red-500/40 bg-red-950/90 px-4 py-1.5 text-xs text-red-100 shadow-lg animate-toast-in sm:rounded-full">
           <Spline className="size-3.5 shrink-0" />
           <span>
-            Tying string from <span className="font-typewriter">“{pendingClue.label}”</span>: tap another card.
+            Tying string from <span className="inline-block max-w-[16rem] truncate align-bottom font-typewriter">“{pendingText}”</span>: tap another card.
           </span>
           <kbd className="hidden rounded bg-black/40 px-1.5 font-mono text-[10px] sm:inline">Esc</kbd>
         </div>
@@ -338,8 +329,8 @@ export function EvidenceBoard() {
             <Pin className="mx-auto size-10 text-pin/70" />
             <p className="mt-4 font-typewriter text-xl text-stone-300">The board is bare.</p>
             <p className="mt-2 text-sm leading-relaxed text-stone-500">
-              Tap the <span className="rounded bg-amber-300/70 px-1 text-ink">highlighted phrases</span> in the case
-              documents to pin them here. Then tap a card’s red pin and another card to tie them with string.
+              Click any sentence in the case documents, or select any text and press <em>Add to board</em>, to pin
+              it here. Then tap a card’s red pin and another card to tie them with string.
             </p>
           </div>
         </div>

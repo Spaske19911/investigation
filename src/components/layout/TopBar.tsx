@@ -116,7 +116,7 @@ export function TopBar() {
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <div className="mr-2 hidden items-center gap-4 font-mono text-xs text-stone-400 lg:flex">
           <span>
-            Clues <span className="text-stone-100">{found}</span>/{scenario.clues.length}
+            Cards <span className="text-stone-100">{found}</span>
           </span>
           <span>
             Strings <span className="text-stone-100">{progress.connections.length}</span>

@@ -1,9 +1,9 @@
-import { Pin } from 'lucide-react'
-import { cluesInDocument } from '../../engine/scenario'
-import { useProgress, useScenario } from '../../store/hooks'
+import { useRef } from 'react'
 import type { DocumentItem, DocumentKind } from '../../types/scenario'
 import { DOCUMENT_ICONS } from '../shared/meta'
 import { DocumentBlocks } from './DocumentBlocks'
+import { PinDocumentContext } from './pinContext'
+import { SelectionPin } from './SelectionPin'
 
 const PAPER: Record<DocumentKind, string> = {
   'police-report': 'paper paper-cream font-typewriter',
@@ -15,14 +15,11 @@ const PAPER: Record<DocumentKind, string> = {
 }
 
 export function DocumentPaper({ doc }: { doc: DocumentItem }) {
-  const scenario = useScenario()
-  const progress = useProgress()
-  const clueIds = cluesInDocument(scenario, doc.id)
-  const found = clueIds.filter((id) => progress.cards[id]).length
+  const paperRef = useRef<HTMLElement>(null)
   const Icon = DOCUMENT_ICONS[doc.kind]
 
   return (
-    <article key={doc.id} className={`${PAPER[doc.kind]} relative mx-auto w-full max-w-3xl px-5 py-7 sm:py-9 sm:px-12 animate-fade-in`}>
+    <article ref={paperRef} key={doc.id} className={`${PAPER[doc.kind]} relative mx-auto w-full max-w-3xl px-5 py-7 sm:py-9 sm:px-12 animate-fade-in`}>
       {/* Paper clip */}
       <div className="absolute -top-3 left-6 h-12 w-4 sm:left-10 rounded-full border-[3px] border-stone-400/90 shadow" />
 
@@ -46,14 +43,10 @@ export function DocumentPaper({ doc }: { doc: DocumentItem }) {
         </div>
       </header>
 
-      <DocumentBlocks blocks={doc.blocks} kind={doc.kind} />
-
-      {clueIds.length > 0 && (
-        <footer className="mt-8 flex items-center justify-end gap-2 border-t border-ink/20 pt-3 font-sans text-[11px] tracking-wider text-ink-soft uppercase">
-          <Pin className="size-3.5 text-pin" />
-          Clues pinned from this document: {found}/{clueIds.length}
-        </footer>
-      )}
+      <PinDocumentContext.Provider value={doc.id}>
+        <DocumentBlocks blocks={doc.blocks} kind={doc.kind} />
+      </PinDocumentContext.Provider>
+      <SelectionPin containerRef={paperRef} documentId={doc.id} />
     </article>
   )
 }
