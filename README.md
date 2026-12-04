@@ -140,19 +140,15 @@ All of this is optional. Cases without these fields play exactly as before.
 - `rules[].effects.revealTag: { clueId, badge }` stamps a badge (e.g. "CONSPIRACY") on that clue card when the rule fires, and shows a conspiracy notification. Use `when.allOf` with two pairs for a multi-step conspiracy rule.
 - In the closing report, a suspect chosen for one role is locked in the other role dropdowns. When a case has an accomplice, the Case Closed screen shows culprit badges, labelled with the case's own question labels.
 - To generate one: tick **Accomplice** (and set a language) in **Case library → Write with AI**, use `schema/*-prompt-accomplice.md`, or run `npm run case:generate -- --accomplice --language "Serbian (Latin script)"`.
-- Example: Episode 5, `src/data/scenarios/generated/noc-nad-gardosem.json` (Serbian).
 
 ### Marathon cases (30–45 minutes)
 
 These fields are optional too. Older cases are unaffected.
 
-- **Passcode envelopes**: `envelopes[].passcode: { prompt, code, hint? }`. The envelope gets an **Enter the code** button and a PIN pad. Matching ignores case, diacritics, spaces and `- _ . / :`, so `" 73-19 "` matches `7319`. A wrong code shakes the pad, and the hint appears after 2 wrong tries. An envelope can have both a rule and a passcode; whichever comes first opens it.
-- **Chained acts**: a rule may use clues from an earlier envelope (Act 2 clues open Act 3, and so on). The validator plays the case act by act and prints the order (`npm run case:validate`). It rejects only dead ends:
-  - circular rules;
-  - a passcode printed only inside its own envelope;
-  - an envelope sealed inside one that never opens.
-
-  A passcode printed in no document produces a warning (the player must work it out).
+- **Passcode envelopes**: `envelopes[].passcode: { prompt, code, hint?, sources?, solution? }`, or the flat form `"passcode": "8103", "passcodePrompt": "…"`. The code field sits on the locked envelope. Only the exact code opens it; no rule can. Matching ignores case, diacritics, spaces and `- _ . / :`, so `" 81-03 "` matches `8103`. A wrong code shakes the field; the hint can be revealed after 2 wrong tries. `sources` lists the 2+ documents the code is worked out from; `solution` explains it on the Case Closed screen. The validator rejects a code printed ready-made anywhere outside its envelope or in a clue, fewer than 2 sources, and a rule that opens a passcode envelope.
+- **Envelope text**: a locked envelope shows its title, label and `sealedText` (a short atmospheric line, ≤ 160 characters). `hint` is optional and hidden behind **Need a hint?**; hints used are counted on the Case Closed screen. The validator warns when the text tells the player what to combine.
+- **Background noise**: 40–50% of clues should be realistic details used in no rule and no answer. The validator warns below 40%.
+- **Chained acts**: a rule may use clues from an earlier envelope (Act 2 clues open Act 3, and so on). The validator plays the case act by act and prints the order (`npm run case:validate`). It rejects only dead ends: circular rules, and an envelope sealed inside one that never opens.
 - **Red herrings**: `clues[].isRedHerring: true`. Hidden during play. The Case Closed screen lists them under *Red herrings · you chased X of Y*, next to *Leads that cracked it*. The validator rejects a red herring used as a deduction answer and warns if one is used in an envelope rule.
 - **Anti-guessing report**: `deduction.maxAttempts` (1–10, default unlimited).
   - A wrong report says how many answers are correct, not which ones.
@@ -204,6 +200,12 @@ computer and phone sees the same library. To connect the game, set
   screen (email + password). Progress is saved to the account, so a case
   continues on any device; when two devices disagree, the newer change wins.
   Logging out removes this device's copy of the progress.
+- **Stopwatch:** every case has a clock in the top bar. It counts only while
+  the case is open in a visible tab, pauses after 5 minutes without input and
+  stops on the solve. The final time appears on the Case Closed screen and in the
+  library, and travels with the progress.
+- **Leaderboard:** the Case Closed screen shows the case's fastest detectives
+  (top 10 plus your own place), ranked by each player's first solve.
 - Without `API_URL`, the game works as before. The address is built into the
   game when it is built, so redeploy after changing it.
 

@@ -10,6 +10,7 @@ import { TopBar } from './components/layout/TopBar'
 import { CaseLibraryModal } from './components/library/CaseLibraryModal'
 import { useEffect } from 'react'
 import { HAS_SERVER } from './db/serverApi'
+import { CaseTimerController } from './hooks/useCaseTimer'
 import { useIsMobile } from './hooks/useMediaQuery'
 import { useAuthStore } from './store/authStore'
 import { useGameStore } from './store/gameStore'
@@ -58,6 +59,7 @@ export default function App() {
       </main>
 
       <BackgroundMusic />
+      <CaseTimerController />
       <Toasts />
       <EnvelopeRevealModal />
       <DeductionModal />

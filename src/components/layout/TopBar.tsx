@@ -22,6 +22,7 @@ import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { WorkspaceView } from '../../types/game'
 import { DifficultyMeter } from '../shared/DifficultyMeter'
+import { CaseClock } from './CaseClock'
 
 const VIEWS: { id: WorkspaceView; label: string; icon: typeof FileText }[] = [
   { id: 'desk', label: 'Desk', icon: FileText },
@@ -81,6 +82,7 @@ export function TopBar() {
           <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.25em] whitespace-nowrap text-stone-500 uppercase">
             <span className="hidden sm:inline">Noir Casefiles ·</span> Ep. {scenario.episode}
             <DifficultyMeter level={resolveDifficulty(scenario)} inferred={scenario.difficulty === undefined} variant="compact" />
+            <CaseClock />
           </div>
           <div className="truncate font-typewriter text-[15px] text-stone-100 sm:text-[17px]">{scenario.title}</div>
         </div>

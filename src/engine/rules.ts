@@ -28,9 +28,17 @@ export function findNewlyTriggeredRules(
   return rules.filter((rule) => !alreadyTriggered.includes(rule.id) && isRuleSatisfied(rule, keys))
 }
 
-export function envelopesUnlockedBy(rules: ConnectionRule[], alreadyUnlocked: EnvelopeId[]): EnvelopeId[] {
+/**
+ * Envelopes the fired rules open. Envelopes in `codeLocked` (they have a
+ * passcode) are skipped: those open only when the player types the code.
+ */
+export function envelopesUnlockedBy(
+  rules: ConnectionRule[],
+  alreadyUnlocked: EnvelopeId[],
+  codeLocked: ReadonlySet<EnvelopeId> = new Set(),
+): EnvelopeId[] {
   const ids = rules.flatMap((r) => r.effects.unlockEnvelopeIds ?? [])
-  return [...new Set(ids)].filter((id) => !alreadyUnlocked.includes(id))
+  return [...new Set(ids)].filter((id) => !alreadyUnlocked.includes(id) && !codeLocked.has(id))
 }
 
 /** Pair keys belonging to rules the player has already triggered — drawn as "insight" strings. */

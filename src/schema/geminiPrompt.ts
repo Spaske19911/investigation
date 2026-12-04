@@ -27,8 +27,8 @@ export interface CasePromptOptions {
   /** Language of all player-facing prose, e.g. "English", "Serbian (Latin script)". */
   language?: string
   /**
-   * "marathon": a 30–45 minute case: 8–10 documents, 22–30 clues (~40% red
-   * herrings), chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
+   * "marathon": a 30–45 minute case: 8–10 documents, 40–50 clues (40–50%
+   * background noise), chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
    * deduction chains and a strike-limited report. Implies `accomplice`.
    */
   length?: 'standard' | 'marathon'
@@ -44,21 +44,31 @@ const OUTPUT_FORMAT: Record<PromptTarget | 'api', string> = {
 }
 
 const DIFFICULTY: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
-  easy: '4 starting documents, 3 suspects, 8 clues. The key contradiction is fairly direct.',
-  medium: '4–5 starting documents, 3–4 suspects, 9–11 clues, at least two red herrings.',
-  hard: '5–6 starting documents, 4 suspects, 11–13 clues, several red herrings; the contradiction needs careful reading of times and places.',
+  easy: '4 starting documents, 3 suspects, 16–20 clues (about half of them background noise). The key contradiction is fairly direct.',
+  medium: '4–5 starting documents, 3–4 suspects, 24–30 clues (40–50% background noise), at least two red herrings.',
+  hard: '5–6 starting documents, 4 suspects, 35–45 clues (40–50% background noise), several red herrings; the contradiction needs careful reading of times and places.',
 }
 
 const ACCOMPLICE_SIZE: Record<NonNullable<CasePromptOptions['difficulty']>, string> = {
-  easy: '4 starting documents + 1–2 sealed, 4 suspects, 10–11 clues.',
-  medium: '4 starting documents + 2 sealed (5–6 total), 5 suspects, 12–14 clues, at least two red herrings.',
-  hard: '4–5 starting documents + 2 sealed, 5 suspects, 13–14 clues, several red herrings and one misleading but innocent suspect.',
+  easy: '4 starting documents + 1–2 sealed, 4 suspects, 20–24 clues (about half background noise).',
+  medium: '4 starting documents + 2 sealed (5–6 total), 5 suspects, 28–34 clues (40–50% background noise), at least two red herrings.',
+  hard: '4–5 starting documents + 2 sealed, 5 suspects, 35–45 clues (40–50% background noise), several red herrings and one misleading but innocent suspect.',
 }
 
 const ENVELOPES_STANDARD = `- Exactly one sealed envelope ("Part 2") holding 1–2 documents (set their envelopeId). It must contain the clue that answers the MOTIVE.
-- The envelope's unlock rule connects two clues from the STARTING documents (never from inside the envelope) whose contradiction exposes the killer's lie. Put 1–2 logically valid pairs in "anyOf". Set effects.unlockEnvelopeIds to the envelope id. The envelope "hint" nudges toward the contradiction without naming the clues.`
+- The envelope's unlock rule connects two clues from the STARTING documents (never from inside the envelope) whose contradiction exposes the killer's lie. Put 1–2 logically valid pairs in "anyOf". Set effects.unlockEnvelopeIds to the envelope id.
+{{ENVELOPE_TEXT}}`
 
-const ENVELOPES_MARATHON = `- Three sealed envelopes that open in sequence (see MARATHON STRUCTURE). Every envelope's "hint" names the kind of contradiction to look for, never the clues.`
+const ENVELOPES_MARATHON = `- Three sealed envelopes that open in sequence (see MARATHON STRUCTURE).
+{{ENVELOPE_TEXT}}`
+
+const ENVELOPE_TEXT = `- What a locked envelope shows: only its "title", "label" and "sealedText", a short atmospheric status line (≤ 160 characters), e.g. "Sealed by the prosecutor's office. Opened only on a proven lie." or "Locked. The code has to be worked out from the case files." NEVER say which clues, documents, people or facts to combine, and never use words like "connect", "combine", "link" or "match".
+- "hint" is OPTIONAL and hidden behind a "Need a hint?" button (using it is noted in the player's summary). It may point at a topic or a kind of contradiction ("Someone's evening is shorter than they claim."), never at specific clues, documents or the answer.
+
+PASSCODE PUZZLES (true code locks)
+- An envelope with "passcode" opens ONLY when the player types the exact code on the envelope. No rule may open it (never list it in unlockEnvelopeIds).
+- Shape: "passcode": { "prompt": the question on the lock (e.g. "4-digit PIN of the phone"), "code": the answer, "hint": optional nudge shown after two wrong tries (never the code), "sources": the ids of the 2+ documents the code is worked out from, "solution": one or two sentences shown after the case explaining how the code is derived }.
+- Puzzle design rule (must): the code is DERIVED by combining facts from at least two different documents that are readable before the envelope opens (never inside the envelope itself). Examples: the victim's PIN is the day and month of a birthday named in a letter, reordered as a sticky note in another document describes; a safe opens on the last 2 digits of a plate + the room number from a hotel receipt; the time on a parking ticket minus the travel time in a timetable. The ready-made code must NEVER be printed anywhere in the case, not in a document, clue label or detail. Matching ignores case, spaces, dashes and dots.`
 
 const NOTES_STANDARD = `- Notes may point at what is odd, but never state the answer.`
 
@@ -67,7 +77,7 @@ const NOTES_MARATHON = `- DETECTIVE NOTES ARE RAW DATA ONLY. A "note" may state 
 
 const MARATHON_SECTION = `
 MARATHON STRUCTURE (30–45 minutes of play). Where this conflicts with sections above, this section wins.
-Size: 8–10 documents in total, 22–30 clues, 5–6 suspects.
+Size: 8–10 documents in total, 40–50 clues, 5–6 suspects.
 
 Documents: a police report, 2–3 transcripts (several witnesses each), a telecom log WITH a base-station / cell-tower column, a bank-transfer statement, a transport timetable or route table (bus, ferry, toll or train, with times), a receipts bundle (sections with variant "slip"), a forensic report, and an encrypted file or locked device that is opened with a passcode. Spread them across the acts below.
 
@@ -75,7 +85,7 @@ Acts (envelopes, ids env-part2, env-part3, env-part4):
 - Act 1: 4–5 starting documents.
 - Act 2, "env-part2": opened by a rule tying two STARTING clues that expose the killer's first lie. Holds 1–2 documents.
 - Act 3, "env-part3": opened by a rule that needs at least one clue found INSIDE env-part2 (chained). Holds 1–2 documents.
-- Act 4, "env-part4": the encrypted file or locked device. Give it a "passcode": { "prompt": the question on the lock (e.g. "4-digit PIN of the USB stick"), "code": the answer, "hint": a nudge to the right document, without the code }. The code must appear VERBATIM in a document from Act 2 or Act 3 (a safe combination on a receipt, a plate, an account number, a date written as digits). Matching ignores case, spaces, dashes and dots. It may also have an unlock rule as a second route.
+- Act 4, "env-part4": the encrypted file or locked device, opened only by its "passcode" (see PASSCODE PUZZLES). Its "sources" include at least one document from Act 2 or Act 3, and the code is never printed ready-made.
 - The motive sits in Act 2 or 3; the hard proof of the accomplice's act sits in Act 3 or 4. The case must not be solvable from Act 1 alone.
 - A rule may use clues from any envelope that opens earlier. Never make an envelope depend on its own contents or on a later envelope (circular).
 
@@ -86,7 +96,7 @@ Three-step deduction chains (at least two in the case). Each step is its own clu
   The rule that rewards this chain uses "allOf" with two pairs (A–B and B–C or A–C).
 
 Red herrings (anti-guessing):
-- About 40% of the clues (9–12) have "isRedHerring": true. They are TRUE facts that lead nowhere: a secret affair, minor tax evasion, an unrelated debt, an alibi detail that checks out, a suspicious purchase with an innocent reason. Mark up red herrings exactly like real clues, with equally strong wording.
+- About 40–50% of the clues are noise (see HIGHLIGHTS AND NOISE); several of them have "isRedHerring": true. They are TRUE facts that lead nowhere: a secret affair, minor tax evasion, an unrelated debt, an alibi detail that checks out, a suspicious purchase with an innocent reason. Mark up red herrings exactly like real clues, with equally strong wording.
 - A red herring is never a correct deduction answer and never part of a rule that opens an envelope. It may appear in an insight rule (effects {}) that resolves it, e.g. "The affair explains the hotel receipt."
 - Suspects (5–6): 1 "killer", 1 "accomplice", 2 "red-herring" (each with a believable secret that makes them look guilty and that the documents eventually explain), and 1–2 "innocent" suspects who are provably cleared by hard evidence. The "cleared" question lists every provably cleared suspect in correctAnswerIds (any one is accepted).
 
@@ -136,7 +146,12 @@ HOW CLUES WORK (critical)
 - With the markup removed, the sentence must read naturally. The phrase must not contain "[", "]" or "|". Never nest markup.
 - Every clue in "clues" must be marked up exactly once, in the document named by its sourceDocumentId.
 - Markup may appear in paragraph, note, field value, dialogue line and table cell text. A table row's values are plain cells: to make a log entry a clue, add an analyst's paragraph or note under the table that contains the markup.
-- Not every interesting fact is a clue. Leave plenty of unmarked flavour, red herrings and texture.
+
+HIGHLIGHTS AND NOISE (anti-guessing)
+- Highlight MANY details, like a real case file: times, names, addresses, amounts, plates, phone numbers, weather, prices, objects, small habits. Every highlight can be pinned by the player, but only some of them matter.
+- 40–50% of all clues must be background noise: true, realistic details that appear in NO rule and are NO deduction answer (a delivery at 09:10, the price of a coffee, a neighbour's dog, a broken lift). Write them with the same weight as the real clues, so highlighting alone gives nothing away.
+- Spread real clues and noise evenly across documents; no document may hold only real clues.
+- Leave some unmarked flavour text as well.
 
 CASE STRUCTURE
 - Suspects: exactly one killer. At least one other suspect must be provably cleared by hard evidence (receipt, log, camera, custody record…). Set "involvement" on each suspect.
@@ -170,6 +185,7 @@ function systemInstruction(format: string, options: CasePromptOptions): string {
     ENVELOPES: marathon ? ENVELOPES_MARATHON : ENVELOPES_STANDARD,
     NOTES: marathon ? NOTES_MARATHON : NOTES_STANDARD,
   }
+  fill.ENVELOPES = fill.ENVELOPES.replace('{{ENVELOPE_TEXT}}', ENVELOPE_TEXT)
   return SYSTEM_TEMPLATE.replace(
     /\{\{(OUTPUT_FORMAT|LANGUAGE|DEDUCTION|ACCOMPLICE|MARATHON|ENVELOPES|NOTES)\}\}/g,
     (_, key: string) => fill[key],
@@ -194,7 +210,7 @@ export function buildCasePrompt(options: CasePromptOptions = {}): string {
     ``,
     `Episode number: ${episode}`,
     marathon
-      ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 22–30 clues (~40% red herrings), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
+      ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 40–50 clues (40–50% noise), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
       : `Difficulty: ${difficulty}. ${accomplice ? ACCOMPLICE_SIZE[difficulty] : DIFFICULTY[difficulty]}`,
     accomplice ? 'Structure: one killer + one accomplice, 5-question closing report.' : '',
     `Set the top-level field "difficulty": ${level.level} (scale 1–10; this is "${level.tierLabel}", about ${level.estimatedMinutes} of play). Size the case to match.`,

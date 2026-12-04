@@ -25,6 +25,8 @@ import {
 import { CAN_SAVE_TO_PROJECT } from '../../db/projectFiles'
 import { HAS_SERVER, getAdminToken, setAdminToken } from '../../db/serverApi'
 import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from '../../schema/geminiPrompt'
+import { formatDuration } from '../../engine/time'
+import { useCaseElapsed } from '../../hooks/useCaseTimer'
 import { parseScenario, type ParseResult } from '../../schema/parseScenario'
 import { useGameStore } from '../../store/gameStore'
 import type { SaveToProjectOptions } from '../../store/gameStore'
@@ -307,15 +309,19 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
   const playCase = useGameStore((s) => s.playCase)
   const deleteCase = useGameStore((s) => s.deleteCase)
   const isActive = activeId === scenario.id
+  const live = useCaseElapsed() // the open case's clock, including the running seconds
+  const elapsed = isActive ? live.ms : (progress?.elapsedMs ?? 0)
   const project = useSaveToProject()
   const online = useSaveOnline()
   const canWriteOnline = HAS_SERVER && Boolean(getAdminToken())
 
   const status = progress?.solved
-    ? 'Solved'
+    ? `Solved${progress.solvedMs != null ? ` · ${formatDuration(progress.solvedMs)}` : ''}`
     : progress && progress.extractionOrder.length > 0
-      ? `${progress.extractionOrder.length}/${scenario.clues.length} clues found`
-      : 'Not started'
+      ? `${progress.extractionOrder.length}/${scenario.clues.length} clues${elapsed ? ` · ${formatDuration(elapsed)}` : ''}`
+      : elapsed
+        ? `In progress · ${formatDuration(elapsed)}`
+        : 'Not started'
 
   const exportJson = () => downloadFile(`${scenario.id}.json`, JSON.stringify(scenario, null, 2), 'application/json')
 

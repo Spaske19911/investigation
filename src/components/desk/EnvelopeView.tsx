@@ -1,19 +1,16 @@
-import { FileText, KeyRound, Lock } from 'lucide-react'
-import { useState } from 'react'
+import { FileText, KeyRound, Lightbulb, Lock } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { documentsInEnvelope } from '../../engine/scenario'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { SealedEnvelope } from '../../types/scenario'
-import { PasscodeModal } from './PasscodeModal'
 
-/** The envelope itself, shown in the desk: sealed with a hint, or opened with its contents. */
+/** The envelope itself, shown in the desk: sealed (no clue hints by default), or opened with its contents. */
 export function EnvelopeView({ envelope }: { envelope: SealedEnvelope }) {
   const scenario = useScenario()
   const unlocked = useProgress().unlockedEnvelopeIds.includes(envelope.id)
   const selectDeskItem = useGameStore((s) => s.selectDeskItem)
   const docs = documentsInEnvelope(scenario, envelope.id)
-  const [codeOpen, setCodeOpen] = useState(false)
-  const hasRule = scenario.rules.some((r) => r.effects.unlockEnvelopeIds?.includes(envelope.id))
 
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center py-6 animate-fade-in">
@@ -63,19 +60,13 @@ export function EnvelopeView({ envelope }: { envelope: SealedEnvelope }) {
           </>
         ) : (
           <>
-            <p className="font-hand text-2xl leading-snug text-stone-300">{envelope.hint}</p>
-            {envelope.passcode && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setCodeOpen(true)}
-                  className="mt-5 inline-flex items-center gap-2 rounded border border-brass/50 bg-brass/10 px-5 py-2 text-sm font-medium text-brass-bright transition hover:bg-brass/20"
-                >
-                  <KeyRound className="size-4" /> {hasRule ? 'Or enter the code' : 'Enter the code'}
-                </button>
-                <PasscodeModal envelope={envelope} open={codeOpen} onClose={() => setCodeOpen(false)} />
-              </>
-            )}
+            <p className="font-typewriter leading-relaxed text-stone-300">
+              {envelope.sealedText ??
+                (envelope.passcode
+                  ? 'Locked. The code has to be worked out from the case files.'
+                  : 'Sealed. It opens when your investigation proves the right point.')}
+            </p>
+            {envelope.passcode ? <CodeLock envelope={envelope} /> : envelope.hint && <HintReveal envelope={envelope} text={envelope.hint} />}
             <p className="mt-4 text-xs tracking-widest text-stone-500 uppercase">
               Contains {docs.length} sealed document{docs.length === 1 ? '' : 's'}
             </p>
@@ -83,5 +74,72 @@ export function EnvelopeView({ envelope }: { envelope: SealedEnvelope }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** Wrong tries before the lock offers its hint. */
+const HINT_AFTER = 2
+
+/** Code entry right on the envelope. Only the exact code opens it; rules can't. */
+function CodeLock({ envelope }: { envelope: SealedEnvelope }) {
+  const unlockWithPasscode = useGameStore((s) => s.unlockWithPasscode)
+  const [value, setValue] = useState('')
+  const [wrong, setWrong] = useState(0)
+  const [shakeKey, setShakeKey] = useState(0)
+  const passcode = envelope.passcode!
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!value.trim()) return
+    if (unlockWithPasscode(envelope.id, value)) return
+    setWrong((n) => n + 1)
+    setShakeKey((k) => k + 1)
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-5 rounded-sm border border-brass/30 bg-black/30 px-4 py-4">
+      <label className="flex items-center justify-center gap-2 text-sm text-brass-bright">
+        <KeyRound className="size-4" /> {passcode.prompt}
+      </label>
+      <div key={shakeKey} className={`mt-3 flex gap-2 ${wrong > 0 ? 'animate-shake' : ''}`}>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="characters"
+          enterKeyHint="go"
+          aria-label={passcode.prompt}
+          aria-invalid={wrong > 0}
+          placeholder="• • • •"
+          className={`min-w-0 flex-1 rounded-sm border-2 bg-stone-950/70 px-3 py-2 text-center font-mono text-xl tracking-[0.3em] text-stone-100 uppercase placeholder:text-stone-600 focus:outline-none ${
+            wrong > 0 ? 'border-red-700/70' : 'border-stone-600 focus:border-brass'
+          }`}
+        />
+        <button type="submit" className="rounded-sm bg-brass px-4 text-sm font-semibold text-noir-950 hover:bg-brass-bright">
+          Unlock
+        </button>
+      </div>
+      <p className="mt-2 h-5 text-sm text-red-400" aria-live="polite">
+        {wrong > 0 ? `Wrong code${wrong > 1 ? ` (${wrong} tries)` : ''}` : ''}
+      </p>
+      {passcode.hint && wrong >= HINT_AFTER && <HintReveal envelope={envelope} text={passcode.hint} />}
+    </form>
+  )
+}
+
+/** Help stays hidden until the player asks; using it is counted in the case summary. */
+function HintReveal({ envelope, text }: { envelope: SealedEnvelope; text: string }) {
+  const used = useProgress().hintsUsed?.includes(envelope.id)
+  const revealHint = useGameStore((s) => s.revealHint)
+  if (used) return <p className="mt-4 font-hand text-xl leading-snug text-amber-200/90">{text}</p>
+  return (
+    <button
+      type="button"
+      onClick={() => window.confirm('Read a hint for this envelope? It will be noted in your case summary.') && revealHint(envelope.id)}
+      className="mt-4 inline-flex items-center gap-1.5 text-sm text-stone-400 underline-offset-2 hover:text-stone-200 hover:underline"
+    >
+      <Lightbulb className="size-4" /> Need a hint?
+    </button>
   )
 }

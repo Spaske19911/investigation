@@ -1,4 +1,4 @@
-import { LoggedOutError, deleteProgress, fetchProgress, putProgress } from '../db/serverApi'
+import { LoggedOutError, deleteProgress, fetchProgress, putProgress, submitSolve } from '../db/serverApi'
 import { useGameStore } from '../store/gameStore'
 import type { CaseProgress } from '../types/game'
 import type { ScenarioId } from '../types/scenario'
@@ -18,6 +18,8 @@ const TIMES_KEY = 'noir-progress-times'
 /** Whose progress is in this browser, so a different player never inherits it. */
 const OWNER_KEY = 'noir-progress-owner'
 const PUSH_DELAY = 1500
+/** Cases whose first solve this browser already reported. */
+const SOLVES_KEY = 'noir-solves-sent'
 
 let session: { token: string; onLoggedOut: () => void } | null = null
 let unsubscribe: (() => void) | null = null
@@ -75,6 +77,29 @@ async function pull() {
     applyingRemote = false
   }
   if (dirty.size) await push()
+  else await submitSolves()
+}
+
+/** Reports solved cases to the leaderboard (once each; the server keeps the first time anyway). */
+async function submitSolves() {
+  if (!session) return
+  const { token } = session
+  let sent: ScenarioId[]
+  try {
+    sent = JSON.parse(localStorage.getItem(SOLVES_KEY) ?? '[]') as ScenarioId[]
+  } catch {
+    sent = []
+  }
+  for (const [id, p] of Object.entries(useGameStore.getState().progress)) {
+    if (!p.solved || p.solvedMs == null || sent.includes(id)) continue
+    try {
+      await submitSolve(token, id, p.solvedMs)
+      sent.push(id)
+      localStorage.setItem(SOLVES_KEY, JSON.stringify(sent))
+    } catch (e) {
+      return handleError(e)
+    }
+  }
 }
 
 /** Sends every changed case. */
@@ -99,6 +124,7 @@ async function push(keepalive = false) {
     }
   }
   if (stale) await pull() // another device was ahead: take its copy
+  await submitSolves()
 }
 
 const onFocus = () => document.visibilityState === 'visible' && void pull()
@@ -114,6 +140,7 @@ export async function startProgressSync(token: string, userId: string, onLoggedO
   if (owner && owner !== userId) {
     useGameStore.getState().clearAllProgress()
     localStorage.removeItem(TIMES_KEY)
+    localStorage.removeItem(SOLVES_KEY)
   }
   localStorage.setItem(OWNER_KEY, userId)
 
@@ -152,5 +179,12 @@ export async function stopProgressSync({ clearLocal }: { clearLocal: boolean }) 
     useGameStore.getState().clearAllProgress()
     localStorage.removeItem(TIMES_KEY)
     localStorage.removeItem(OWNER_KEY)
+    localStorage.removeItem(SOLVES_KEY)
   }
+}
+
+/** Sends pending changes and solves right away (e.g. before showing the leaderboard). */
+export async function syncNow() {
+  if (dirty.size) await push()
+  else await submitSolves()
 }

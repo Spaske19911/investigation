@@ -55,6 +55,12 @@ export interface CaseProgress {
   cardNotes: Record<ClueId, string>
   briefingSeen: boolean
   viewport: Viewport
+  /** Time spent on the case (ms), counted only while it is open and the player is active. */
+  elapsedMs: number
+  /** Final time when the case was solved; null until then. */
+  solvedMs: number | null
+  /** Envelopes whose hint (or passcode hint) the player chose to read. */
+  hintsUsed: EnvelopeId[]
 }
 
 export type WorkspaceView = 'desk' | 'split' | 'board'

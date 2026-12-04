@@ -1,8 +1,11 @@
 import { Check, Fish, Handshake, KeyRound, Minus, RotateCcw, Skull } from 'lucide-react'
 import type { ClueNode } from '../../types/scenario'
+import { HAS_SERVER } from '../../db/serverApi'
 import { getSuspect } from '../../engine/scenario'
+import { formatDuration } from '../../engine/time'
 import { useGameStore } from '../../store/gameStore'
 import { useProgress, useScenario } from '../../store/hooks'
+import { CaseLeaderboard } from './CaseLeaderboard'
 
 export function CaseClosed({ onClose, onReview }: { onClose: () => void; onReview: () => void }) {
   const scenario = useScenario()
@@ -39,11 +42,14 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
   const solvedByPlayer = progress.solved
 
   const stats = [
+    { label: solvedByPlayer ? 'Solved in' : 'Time spent', value: formatDuration(progress.solvedMs ?? progress.elapsedMs ?? 0) },
     { label: 'Clues found', value: `${progress.extractionOrder.length}/${scenario.clues.length}` },
     { label: 'Strings tied', value: progress.connections.length },
     { label: 'Envelopes opened', value: `${progress.unlockedEnvelopeIds.length}/${scenario.envelopes.length}` },
     { label: 'Wrong reports', value: progress.strikes },
+    { label: 'Hints used', value: progress.hintsUsed?.length ?? 0 },
   ]
+  const codeLocks = scenario.envelopes.filter((e) => e.passcode?.solution)
 
   return (
     <div className="paper paper-cream relative overflow-hidden rounded-sm px-5 py-8 sm:py-10 sm:px-12">
@@ -95,6 +101,19 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
         ))}
       </div>
 
+      {codeLocks.length > 0 && (
+        <section className="mt-8 border-t border-ink/25 pt-5">
+          <h3 className="text-[11px] font-bold tracking-[0.22em] text-ink-soft uppercase">How the codes worked</h3>
+          <ul className="mt-3 space-y-2 font-serif text-[15px] leading-relaxed text-ink">
+            {codeLocks.map((e) => (
+              <li key={e.id}>
+                <span className="font-typewriter font-bold">{e.passcode!.code}</span> · {e.title}: {e.passcode!.solution}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {(keyLeads.length > 0 || herrings.length > 0) && (
         <section className="mt-8 border-t border-ink/25 pt-5">
           <h3 className="text-[11px] font-bold tracking-[0.22em] text-ink-soft uppercase">Case breakdown</h3>
@@ -113,7 +132,7 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
         </section>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-3 border-t border-ink/25 pt-5 sm:grid-cols-4">
+      <dl className="mt-8 grid grid-cols-2 gap-3 border-t border-ink/25 pt-5 sm:grid-cols-3 lg:grid-cols-6">
         {stats.map((s) => (
           <div key={s.label}>
             <dt className="text-[10px] tracking-[0.2em] text-ink-soft uppercase">{s.label}</dt>
@@ -121,6 +140,8 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
           </div>
         ))}
       </dl>
+
+      {HAS_SERVER && <CaseLeaderboard scenarioId={scenario.id} />}
 
       <div className="mt-8 flex flex-wrap justify-end gap-3">
         <button type="button" onClick={onReview} className="rounded px-4 py-2 text-sm text-ink-soft hover:bg-black/10">

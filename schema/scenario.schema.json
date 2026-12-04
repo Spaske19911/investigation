@@ -251,28 +251,46 @@
             "type": "string",
             "minLength": 1
           },
-          "hint": {
+          "sealedText": {
+            "description": "Atmospheric line on the sealed envelope (\"Sealed by order of the prosecutor\"). Never names clues or what to combine.",
             "type": "string",
-            "minLength": 1
+            "maxLength": 160
+          },
+          "hint": {
+            "description": "Optional help, shown only if the player asks. A subtle nudge (which kind of fact to doubt), never which clues to combine.",
+            "type": "string"
           },
           "revealText": {
             "type": "string",
             "minLength": 1
           },
           "passcode": {
-            "description": "Alternative unlock by typing a code that appears in another document. Case, spaces, dashes and diacritics are ignored.",
             "type": "object",
             "properties": {
               "prompt": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "description": "Question on the lock, e.g. \"Enter the 4-digit PIN of the tablet\""
               },
               "code": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 40
+                "maxLength": 40,
+                "description": "The answer. Never printed ready-made in any document or clue."
               },
               "hint": {
+                "description": "Offered after two wrong tries: which kind of facts to look at, never the code",
+                "type": "string"
+              },
+              "sources": {
+                "description": "Ids of the 2+ documents whose facts together give the code (e.g. a date in one, a seat number in another)",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "solution": {
+                "description": "How the code is derived, step by step. Shown only after the case is closed.",
                 "type": "string"
               }
             },
@@ -280,14 +298,14 @@
               "prompt",
               "code"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Lock opened ONLY by typing the code (rules cannot open it). Case, spaces, dashes and diacritics are ignored."
           }
         },
         "required": [
           "id",
           "title",
           "label",
-          "hint",
           "revealText"
         ],
         "additionalProperties": false

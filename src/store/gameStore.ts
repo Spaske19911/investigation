@@ -40,7 +40,7 @@ import type {
   Viewport,
   WorkspaceView,
 } from '../types/game'
-import type { ClueId, DocumentId, QuestionId, Scenario, ScenarioId } from '../types/scenario'
+import type { ClueId, DocumentId, EnvelopeId, QuestionId, Scenario, ScenarioId } from '../types/scenario'
 
 /* Built-in and project-file cases are available synchronously; imported ones load from IndexedDB. */
 const fileCases = loadFileScenarios()
@@ -90,6 +90,9 @@ export function createEmptyProgress(): CaseProgress {
     cardNotes: {},
     briefingSeen: false,
     viewport: { x: 0, y: 0, zoom: 1 },
+    elapsedMs: 0,
+    solvedMs: null,
+    hintsUsed: [],
   }
 }
 
@@ -115,6 +118,9 @@ export interface GameState {
   deductionOpen: boolean
   briefingOpen: boolean
 
+  /** The running stopwatch segment (session only): since when, on which case. */
+  timer: { caseId: ScenarioId; since: number } | null
+
   /* case library */
   initLibrary: () => Promise<void>
   /** Loads the case server's library (no-op without VITE_API_URL). */
@@ -135,6 +141,15 @@ export interface GameState {
   applyRemoteProgress: (entries: Record<ScenarioId, Partial<CaseProgress>>) => void
   /** Logout: forget every case's progress on this device. */
   clearAllProgress: () => void
+
+  /** The player chose to read an envelope's hint (counted in the case summary). */
+  revealHint: (envelopeId: EnvelopeId) => void
+
+  /* stopwatch */
+  /** Starts counting on the open case (no-op if solved, revealed or already running). */
+  timerResume: () => void
+  /** Adds the running segment to the case's elapsedMs. `endAt` lets idle time be left out. */
+  timerPause: (endAt?: number) => void
   setLibraryOpen: (open: boolean) => void
 
   /* workspace */
@@ -230,6 +245,7 @@ export const useGameStore = create<GameState>()(
         boardSize: { width: 1000, height: 700 },
         toasts: [],
         envelopeReveal: null,
+        timer: null,
         deductionOpen: false,
         briefingOpen: false,
 
@@ -374,6 +390,7 @@ export const useGameStore = create<GameState>()(
 
         playCase: (id) => {
           if (!get().library[id]) return
+          get().timerPause() // the time so far belongs to the case being left
           set({ ...SESSION_RESET, activeScenarioId: id, libraryOpen: false })
         },
 
@@ -387,7 +404,31 @@ export const useGameStore = create<GameState>()(
             return entries[s.activeScenarioId] ? { progress, ...SESSION_RESET } : { progress }
           }),
 
-        clearAllProgress: () => set({ progress: {}, ...SESSION_RESET, activeScenarioId: DEFAULT_SCENARIO_ID }),
+        clearAllProgress: () => set({ progress: {}, ...SESSION_RESET, timer: null, activeScenarioId: DEFAULT_SCENARIO_ID }),
+
+        revealHint: (envelopeId) => {
+          if (progress().hintsUsed?.includes(envelopeId)) return
+          patch((p) => ({ hintsUsed: [...(p.hintsUsed ?? []), envelopeId] }))
+        },
+
+        timerResume: () => {
+          const s = get()
+          const p = s.progress[s.activeScenarioId]
+          if (s.timer || p?.solved || p?.revealed) return
+          set({ timer: { caseId: s.activeScenarioId, since: Date.now() } })
+        },
+
+        timerPause: (endAt = Date.now()) =>
+          set((s) => {
+            if (!s.timer) return {}
+            const { caseId, since } = s.timer
+            const current = s.progress[caseId] ?? createEmptyProgress()
+            const add = Math.max(0, endAt - since)
+            return {
+              timer: null,
+              progress: { ...s.progress, [caseId]: { ...current, elapsedMs: (current.elapsedMs ?? 0) + add } },
+            }
+          }),
 
         /* ---------------- workspace ---------------- */
 
@@ -479,7 +520,8 @@ export const useGameStore = create<GameState>()(
           const connections = [...p.connections, { id: uid('str'), from: a, to: b }]
           const rules = scenario().rules
           const fired = findNewlyTriggeredRules(rules, connections, p.triggeredRuleIds)
-          const newEnvelopes = envelopesUnlockedBy(fired, p.unlockedEnvelopeIds)
+          const codeLocked = new Set(scenario().envelopes.filter((e) => e.passcode).map((e) => e.id))
+          const newEnvelopes = envelopesUnlockedBy(fired, p.unlockedEnvelopeIds, codeLocked)
 
           patch((cur) => ({
             connections,
@@ -514,7 +556,14 @@ export const useGameStore = create<GameState>()(
           const result = evaluateDeduction(deduction, p.deductionAnswers)
           if (result.unansweredIds.length > 0) return result
           if (result.solved) {
-            patch((cur) => ({ attempts: cur.attempts + 1, solved: true }))
+            // Stop the clock: the running segment is part of the final time.
+            const { timer } = get()
+            const running = timer?.caseId === get().activeScenarioId ? Date.now() - timer.since : 0
+            set({ timer: null })
+            patch((cur) => {
+              const total = (cur.elapsedMs ?? 0) + Math.max(0, running)
+              return { attempts: cur.attempts + 1, solved: true, elapsedMs: total, solvedMs: total }
+            })
           } else {
             const strikes = p.strikes + 1
             patch((cur) => ({
@@ -526,7 +575,10 @@ export const useGameStore = create<GameState>()(
           return result
         },
 
-        revealSolution: () => patch(() => ({ revealed: true })),
+        revealSolution: () => {
+          get().timerPause()
+          patch(() => ({ revealed: true }))
+        },
 
         unlockWithPasscode: (envelopeId, input) => {
           const envelope = scenario().envelopes.find((e) => e.id === envelopeId)
@@ -558,8 +610,10 @@ export const useGameStore = create<GameState>()(
         dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
         resetCase: () => {
+          // The clock starts again from zero (the stopwatch controller resumes it).
           set((s) => ({
             ...SESSION_RESET,
+            timer: null,
             progress: { ...s.progress, [s.activeScenarioId]: { ...createEmptyProgress(), briefingSeen: true } },
           }))
           get().pushToast({ tone: 'info', title: 'Case file reset', message: 'The board is bare again.' })
@@ -586,3 +640,6 @@ export const useGameStore = create<GameState>()(
     },
   ),
 )
+
+// Development only: lets browser tests and the console reach the store (stripped from production builds).
+if (import.meta.env.DEV) (window as unknown as { __noirGame: typeof useGameStore }).__noirGame = useGameStore

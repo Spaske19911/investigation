@@ -182,3 +182,40 @@ export async function deleteProgress(token: string, scenarioId: string): Promise
   const res = await progressCall(token, `/${encodeURIComponent(scenarioId)}`, { method: 'DELETE' })
   if (!res.ok && res.status !== 404) throw new Error(`Progress: server answered ${res.status}`)
 }
+
+/* ---------- solve times & leaderboard ---------- */
+
+/** Reports a first solve. The server keeps only the first time per player and case. */
+export async function submitSolve(token: string, scenarioId: string, elapsedMs: number): Promise<void> {
+  const res = await request(`/api/solves/${encodeURIComponent(scenarioId)}`, {
+    method: 'POST',
+    headers: sessionHeaders(token),
+    body: JSON.stringify({ elapsedMs }),
+  })
+  if (res.status === 401) throw new LoggedOutError('Session expired')
+  // 400 = a time the server won't rank (e.g. under 30 s): nothing to retry.
+  if (!res.ok && res.status !== 400) throw new Error(`Solve: server answered ${res.status}`)
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  /** Shortened email, e.g. "ana***@gmail.com". */
+  player: string
+  elapsedMs: number
+  solvedAt: string
+  you: boolean
+}
+
+export interface Leaderboard {
+  total: number
+  top: LeaderboardEntry[]
+  you: LeaderboardEntry | null
+}
+
+export async function fetchLeaderboard(scenarioId: string, token?: string | null, limit = 10): Promise<Leaderboard> {
+  const res = await request(`/api/solves/${encodeURIComponent(scenarioId)}?limit=${limit}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!res.ok) throw new Error(`Leaderboard: server answered ${res.status}`)
+  return (await res.json()) as Leaderboard
+}
