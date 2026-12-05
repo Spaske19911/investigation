@@ -152,6 +152,16 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_-]*$"
           },
+          "role": {
+            "description": "Co-op only: which investigator holds this file. Omit to assign by kind (police-report → field-detective, transcript → interrogator, phone-log/receipt → tech-analyst, forensic/letter → forensic-med).",
+            "type": "string",
+            "enum": [
+              "field-detective",
+              "interrogator",
+              "tech-analyst",
+              "forensic-med"
+            ]
+          },
           "blocks": {
             "minItems": 1,
             "type": "array",

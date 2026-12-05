@@ -1,4 +1,5 @@
 import { AuthScreen } from './components/auth/AuthScreen'
+import { CoopModal } from './components/coop/CoopModal'
 import { EvidenceBoard } from './components/board/EvidenceBoard'
 import { DeductionModal } from './components/deduction/DeductionModal'
 import { DeskView } from './components/desk/DeskView'
@@ -14,6 +15,7 @@ import { CaseTimerController } from './hooks/useCaseTimer'
 import { useIsMobile } from './hooks/useMediaQuery'
 import { useAuthStore } from './store/authStore'
 import { useGameStore } from './store/gameStore'
+import { resumeRoom } from './sync/roomSync'
 
 export default function App() {
   const savedView = useGameStore((s) => s.view)
@@ -30,6 +32,11 @@ export default function App() {
     void initLibrary()
     void restoreLogin()
   }, [initLibrary, restoreLogin])
+
+  // Back into the co-op room this device was in before a reload.
+  useEffect(() => {
+    if (HAS_SERVER && loggedIn && libraryReady) void resumeRoom()
+  }, [loggedIn, libraryReady])
 
   // With a server, the game needs an account (progress is kept per player).
   if (HAS_SERVER && !loggedIn) return <AuthScreen />
@@ -65,6 +72,7 @@ export default function App() {
       <DeductionModal />
       <BriefingModal />
       <CaseLibraryModal />
+      <CoopModal />
     </div>
   )
 }

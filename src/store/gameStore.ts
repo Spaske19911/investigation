@@ -42,6 +42,77 @@ import type {
   WorkspaceView,
 } from '../types/game'
 import type { ClueId, DocumentId, EnvelopeId, QuestionId, Scenario, ScenarioId } from '../types/scenario'
+import type { ActionResult, DocumentAccess, RoomAction, RoomState } from '../types/coop'
+
+/** A co-op room this device is in. While it has a case, the game shows the room's board instead of the solo one. */
+export interface RoomSession {
+  code: string
+  /** This player's account id. */
+  me: string
+  version: number
+  state: RoomState
+  /** Player id → when the server last heard from them (server clock). */
+  presence: Record<string, number>
+  /** Server clock minus this device's clock. */
+  skew: number
+  /** The case as this player may see it (null in the lobby). */
+  scenario: Scenario | null
+  access: Record<DocumentId, DocumentAccess>
+  /** The room's board in the game's progress shape, plus this player's own view (viewport, read files, notes). */
+  progress: CaseProgress
+}
+
+/** Set by sync/roomSync: how the store reaches the server while in a room. */
+export interface RoomTransport {
+  send: (action: RoomAction) => Promise<ActionResult | null>
+  /** Card drags are batched; positions not yet confirmed stay as the player left them. */
+  queueMove: (id: ClueId, x: number, y: number) => void
+  pendingMoves: () => ReadonlyMap<ClueId, { x: number; y: number }>
+}
+let transport: RoomTransport | null = null
+export const setRoomTransport = (t: RoomTransport | null) => {
+  transport = t
+}
+
+/** The room's shared state as the game's progress; `local` keeps this player's own view. */
+export function roomProgress(state: RoomState, local: CaseProgress, skew: number): CaseProgress {
+  const pending = transport?.pendingMoves()
+  const cards: CaseProgress['cards'] = {}
+  for (const c of Object.values(state.cards)) {
+    const mine = local.cards[c.id]
+    const moved = pending?.get(c.id)
+    cards[c.id] = {
+      clueId: c.id,
+      excerpt: c.excerpt,
+      sourceDocumentId: c.sourceDocumentId,
+      x: moved?.x ?? c.x,
+      y: moved?.y ?? c.y,
+      rotation: c.rotation,
+      z: Math.max(c.z, mine?.z ?? 0),
+      pinnedBy: c.pinnedBy,
+    }
+  }
+  const toLocal = (t: number | null) => (t === null ? null : t - skew)
+  const end = toLocal(state.endedAt)
+  const start = toLocal(state.startedAt)
+  return {
+    ...local,
+    cards,
+    extractionOrder: state.order,
+    connections: state.connections,
+    unlockedEnvelopeIds: state.unlockedEnvelopeIds,
+    triggeredRuleIds: state.triggeredRuleIds,
+    deductionAnswers: state.answers,
+    attempts: state.attempts,
+    strikes: state.strikes,
+    lockedUntil: state.lockedUntil ? state.lockedUntil - skew : 0,
+    solved: state.status === 'solved',
+    revealed: state.status === 'failed',
+    hintsUsed: state.hintsUsed,
+    elapsedMs: start === null ? 0 : (end ?? Date.now()) - start,
+    solvedMs: state.status === 'solved' && start !== null && end !== null ? end - start : null,
+  }
+}
 
 /* Built-in and project-file cases are available synchronously; imported ones load from IndexedDB. */
 const fileCases = loadFileScenarios()
@@ -122,6 +193,13 @@ export interface GameState {
   /** The running stopwatch segment (session only): since when, on which case. */
   timer: { caseId: ScenarioId; since: number } | null
 
+  /* co-op */
+  room: RoomSession | null
+  coopOpen: boolean
+  setCoopOpen: (open: boolean) => void
+  /** Sync only: enter or leave a room (null), or replace what is known about it. */
+  setRoom: (room: RoomSession | null) => void
+
   /* case library */
   initLibrary: () => Promise<void>
   /** Loads the case server's library (no-op without VITE_API_URL). */
@@ -187,10 +265,12 @@ export interface GameState {
   submitDeduction: () => DeductionResult | null
   /** Give up: show the solution without marking the case solved. */
   revealSolution: () => void
+  /** Co-op: sign (or withdraw from) the shared report; it is filed when everyone online has signed. */
+  signOffReport: (signed: boolean) => void
 
   /* envelopes & board extras */
-  /** True if the code opened the envelope. */
-  unlockWithPasscode: (envelopeId: string, input: string) => boolean
+  /** True if the code opened the envelope (in a room the server decides, so it is a promise). */
+  unlockWithPasscode: (envelopeId: string, input: string) => boolean | Promise<boolean>
   setCardNote: (clueId: ClueId, note: string) => void
   boardFilter: BoardFilter
   setBoardFilter: (filter: Partial<BoardFilter>) => void
@@ -208,11 +288,15 @@ const MAX_EXCERPT = 280
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
-export const selectProgress = (s: Pick<GameState, 'progress' | 'activeScenarioId'>): CaseProgress =>
-  s.progress[s.activeScenarioId] ?? EMPTY_PROGRESS
+/** In a started co-op room, the room's board; otherwise this device's progress on the open case. */
+export const selectProgress = (s: Pick<GameState, 'progress' | 'activeScenarioId' | 'room'>): CaseProgress =>
+  (s.room?.scenario ? s.room.progress : s.progress[s.activeScenarioId]) ?? EMPTY_PROGRESS
 
-export const selectScenario = (s: Pick<GameState, 'library' | 'activeScenarioId'>): Scenario =>
-  (s.library[s.activeScenarioId] ?? s.library[DEFAULT_SCENARIO_ID]).scenario
+export const selectScenario = (s: Pick<GameState, 'library' | 'activeScenarioId' | 'room'>): Scenario =>
+  s.room?.scenario ?? (s.library[s.activeScenarioId] ?? s.library[DEFAULT_SCENARIO_ID]).scenario
+
+/** True while playing in a co-op room (not in its lobby). */
+export const selectInRoom = (s: Pick<GameState, 'room'>) => Boolean(s.room?.scenario)
 
 /** Clears per-session UI state when switching cases. */
 const SESSION_RESET = {
@@ -229,15 +313,23 @@ const SESSION_RESET = {
 export const useGameStore = create<GameState>()(
   persist(
     (set, get) => {
-      /** Immutable update of the active scenario's progress. */
+      /** Immutable update of the active scenario's progress (in a room: this device's copy of the room's board). */
       const patch = (recipe: (p: CaseProgress) => Partial<CaseProgress>) =>
         set((s) => {
+          if (s.room?.scenario) return { room: { ...s.room, progress: { ...s.room.progress, ...recipe(s.room.progress) } } }
           const current = s.progress[s.activeScenarioId] ?? createEmptyProgress()
           return { progress: { ...s.progress, [s.activeScenarioId]: { ...current, ...recipe(current) } } }
         })
 
       const scenario = () => selectScenario(get())
       const progress = () => selectProgress(get())
+      const inRoom = () => selectInRoom(get())
+      /** Sends a room action; errors from the server become a toast. */
+      const send = async (action: RoomAction) => {
+        const result = await transport?.send(action)
+        if (result && !result.ok) get().pushToast({ tone: 'warning', title: result.error })
+        return result ?? null
+      }
 
       return {
         activeScenarioId: DEFAULT_SCENARIO_ID,
@@ -257,6 +349,14 @@ export const useGameStore = create<GameState>()(
         timer: null,
         deductionOpen: false,
         briefingOpen: false,
+        room: null,
+        coopOpen: false,
+        setCoopOpen: (coopOpen) => set({ coopOpen }),
+        setRoom: (room) =>
+          set((s) => {
+            const entering = Boolean(room?.scenario) !== Boolean(s.room?.scenario) || room?.code !== s.room?.code
+            return entering ? { room, ...SESSION_RESET, coopOpen: s.coopOpen && !room?.scenario } : { room }
+          }),
 
         /* ---------------- case library ---------------- */
 
@@ -400,7 +500,8 @@ export const useGameStore = create<GameState>()(
         playCase: (id) => {
           if (!get().library[id]) return
           get().timerPause() // the time so far belongs to the case being left
-          set({ ...SESSION_RESET, activeScenarioId: id, libraryOpen: false })
+          // Picking a solo case steps out of the room (the code still lets the player back in).
+          set({ ...SESSION_RESET, activeScenarioId: id, libraryOpen: false, room: null })
         },
 
         setLibraryOpen: (libraryOpen) => set({ libraryOpen, pendingConnectionFrom: null }),
@@ -413,17 +514,19 @@ export const useGameStore = create<GameState>()(
             return entries[s.activeScenarioId] ? { progress, ...SESSION_RESET } : { progress }
           }),
 
-        clearAllProgress: () => set({ progress: {}, ...SESSION_RESET, timer: null, activeScenarioId: DEFAULT_SCENARIO_ID }),
+        clearAllProgress: () => set({ progress: {}, ...SESSION_RESET, timer: null, room: null, activeScenarioId: DEFAULT_SCENARIO_ID }),
 
         revealHint: (envelopeId) => {
           if (progress().hintsUsed?.includes(envelopeId)) return
           patch((p) => ({ hintsUsed: [...(p.hintsUsed ?? []), envelopeId] }))
+          if (inRoom()) void send({ type: 'REVEAL_HINT', envelopeId })
         },
 
         timerResume: () => {
           const s = get()
           const p = s.progress[s.activeScenarioId]
-          if (s.timer || p?.solved || p?.revealed) return
+          // A room's clock is the room's own (from when the host started).
+          if (s.timer || p?.solved || p?.revealed || s.room) return
           set({ timer: { caseId: s.activeScenarioId, since: Date.now() } })
         },
 
@@ -455,6 +558,17 @@ export const useGameStore = create<GameState>()(
           if (!text) return 'unknown'
           const excerpt = text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT - 1).trimEnd()}…` : text
           const p = progress()
+          if (inRoom()) {
+            // The server decides clue or note (this device doesn't have the clue list).
+            const spot = findFreeSpot(Object.values(p.cards), visibleCenter(get().boardSize, p.viewport))
+            void send({ type: 'PIN_TEXT', documentId, text, ...spot }).then((result) => {
+              if (result?.ok && result.outcome === 'duplicate') {
+                const card = result.cardId ? progress().cards[result.cardId] : undefined
+                get().pushToast({ tone: 'warning', title: 'Already on the board', message: card ? cardFace(scenario(), card).text : undefined })
+              }
+            })
+            return 'added'
+          }
           const matches = matchingClues(scenario().clues, documentId, text)
           let id = matches.find((c) => !p.cards[c]) ?? matches[0]
           const duplicate = id
@@ -478,6 +592,7 @@ export const useGameStore = create<GameState>()(
         },
 
         removeCard: (id) => {
+          if (inRoom()) void send({ type: 'REMOVE_CARD', id })
           const { [id]: _removed, ...cards } = progress().cards
           void _removed
           patch((p) => {
@@ -493,8 +608,10 @@ export const useGameStore = create<GameState>()(
           if (get().pendingConnectionFrom === id) set({ pendingConnectionFrom: null })
         },
 
-        moveCard: (id, x, y) =>
-          patch((p) => (p.cards[id] ? { cards: { ...p.cards, [id]: { ...p.cards[id], x, y } } } : {})),
+        moveCard: (id, x, y) => {
+          patch((p) => (p.cards[id] ? { cards: { ...p.cards, [id]: { ...p.cards[id], x, y } } } : {}))
+          if (inRoom()) transport?.queueMove(id, x, y)
+        },
 
         bringToFront: (id) => {
           const p = progress()
@@ -511,6 +628,7 @@ export const useGameStore = create<GameState>()(
           const cards = { ...p.cards }
           for (const [id, pos] of Object.entries(positions)) if (cards[id]) cards[id] = { ...cards[id], ...pos }
           patch(() => ({ cards, viewport: fitViewport(Object.values(cards), get().boardSize) }))
+          if (inRoom()) for (const [id, pos] of Object.entries(positions)) if (cards[id]) transport?.queueMove(id, pos.x, pos.y)
         },
 
         setViewport: (viewport) => patch(() => ({ viewport })),
@@ -534,6 +652,12 @@ export const useGameStore = create<GameState>()(
             return
           }
 
+          if (inRoom()) {
+            // Rules are checked on the server; what they open arrives with the room's next state.
+            patch((cur) => ({ connections: [...cur.connections, { id: uid('str'), from: a, to: b }] }))
+            void send({ type: 'CONNECT', a, b })
+            return
+          }
           const connections = [...p.connections, { id: uid('str'), from: a, to: b }]
           const rules = scenario().rules
           const fired = findNewlyTriggeredRules(rules, connections, p.triggeredRuleIds)
@@ -555,6 +679,7 @@ export const useGameStore = create<GameState>()(
 
         selectConnection: (id) => set({ selectedConnectionId: id, pendingConnectionFrom: null }),
         removeConnection: (id) => {
+          if (inRoom()) void send({ type: 'DISCONNECT', connectionId: id })
           patch((p) => ({ connections: p.connections.filter((c) => c.id !== id) }))
           set({ selectedConnectionId: null })
         },
@@ -563,9 +688,13 @@ export const useGameStore = create<GameState>()(
         /* ---------------- deduction ---------------- */
 
         setDeductionOpen: (deductionOpen) => set({ deductionOpen, pendingConnectionFrom: null }),
-        setDeductionAnswer: (questionId, answerId) =>
-          patch((p) => ({ deductionAnswers: { ...p.deductionAnswers, [questionId]: answerId } })),
+        setDeductionAnswer: (questionId, answerId) => {
+          patch((p) => ({ deductionAnswers: { ...p.deductionAnswers, [questionId]: answerId } }))
+          if (inRoom()) void send({ type: 'UPDATE_DEDUCTION', questionId, value: answerId })
+        },
         submitDeduction: () => {
+          // In a room the report is filed by signing it (see DeductionModal's sign-off panel).
+          if (inRoom()) return null
           const p = progress()
           const { deduction } = scenario()
           const outOfAttempts = deduction.maxAttempts !== undefined && p.strikes >= deduction.maxAttempts
@@ -592,7 +721,12 @@ export const useGameStore = create<GameState>()(
           return result
         },
 
+        signOffReport: (signed) => {
+          if (inRoom()) void send({ type: 'SIGN_OFF_DEDUCTION', signed })
+        },
+
         revealSolution: () => {
+          if (inRoom()) return
           get().timerPause()
           patch(() => ({ revealed: true }))
         },
@@ -600,6 +734,8 @@ export const useGameStore = create<GameState>()(
         unlockWithPasscode: (envelopeId, input) => {
           const envelope = scenario().envelopes.find((e) => e.id === envelopeId)
           if (!envelope?.passcode || progress().unlockedEnvelopeIds.includes(envelopeId)) return false
+          // In a room the code is checked on the server (this device doesn't know it).
+          if (inRoom()) return send({ type: 'UNLOCK_ENVELOPE', envelopeId, code: input }).then((r) => Boolean(r?.ok && r.outcome === 'opened'))
           if (!codeMatches(input, envelope.passcode.code)) return false
           patch((p) => ({ unlockedEnvelopeIds: [...p.unlockedEnvelopeIds, envelopeId] }))
           set({ envelopeReveal: { via: 'passcode', envelopeIds: [envelopeId] } })
@@ -627,6 +763,7 @@ export const useGameStore = create<GameState>()(
         dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
         resetCase: () => {
+          if (inRoom()) return
           // The clock starts again from zero (the stopwatch controller resumes it).
           set((s) => ({
             ...SESSION_RESET,

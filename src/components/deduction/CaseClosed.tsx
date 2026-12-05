@@ -11,6 +11,8 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
   const scenario = useScenario()
   const progress = useProgress()
   const resetCase = useGameStore((s) => s.resetCase)
+  // Co-op: the team that worked the case (no solo leaderboard or replay for a shared board).
+  const team = useGameStore((s) => (s.room?.scenario ? s.room.state.players : null))
 
   // Culprit badges appear only in cases with an accomplice; labels come from the case (so they're localised).
   const accompliceQ = scenario.deduction.questions.find((q) => q.id === 'accomplice')
@@ -142,21 +144,28 @@ export function CaseClosed({ onClose, onReview }: { onClose: () => void; onRevie
         ))}
       </dl>
 
-      {HAS_SERVER && <CaseLeaderboard scenarioId={scenario.id} />}
+      {team && (
+        <p className="mt-6 text-sm text-ink-soft">
+          Worked by {team.map((p) => p.name).join(', ')} · {progress.attempts} report{progress.attempts === 1 ? '' : 's'} filed
+        </p>
+      )}
+      {HAS_SERVER && !team && <CaseLeaderboard scenarioId={scenario.id} />}
 
       <div className="mt-8 flex flex-wrap justify-end gap-3">
         <button type="button" onClick={onReview} className="rounded px-4 py-2 text-sm text-ink-soft hover:bg-black/10">
           View my report
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm('Replay from scratch? Your board will be cleared.')) resetCase()
-          }}
-          className="flex items-center gap-2 rounded px-4 py-2 text-sm text-ink-soft hover:bg-black/10"
-        >
-          <RotateCcw className="size-4" /> Replay case
-        </button>
+        {!team && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm('Replay from scratch? Your board will be cleared.')) resetCase()
+            }}
+            className="flex items-center gap-2 rounded px-4 py-2 text-sm text-ink-soft hover:bg-black/10"
+          >
+            <RotateCcw className="size-4" /> Replay case
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

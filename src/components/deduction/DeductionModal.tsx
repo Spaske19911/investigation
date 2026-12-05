@@ -1,4 +1,4 @@
-import { Gavel, Hourglass, RotateCcw, Snowflake, TriangleAlert } from 'lucide-react'
+import { Check, Gavel, Hourglass, PenLine, RotateCcw, Snowflake, TriangleAlert } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   EXCLUSIVE_SUSPECT_QUESTIONS,
@@ -8,7 +8,8 @@ import {
   type DeductionResult,
 } from '../../engine/deduction'
 import { cardFace } from '../../engine/scenario'
-import { useGameStore } from '../../store/gameStore'
+import { useGameStore, type RoomSession } from '../../store/gameStore'
+import { onlinePlayers } from '../../sync/roomSync'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { DeductionQuestion } from '../../types/scenario'
 import { Modal } from '../shared/Modal'
@@ -49,6 +50,7 @@ function DeductionSheetView({ onSolved }: { onSolved: () => void }) {
   const [result, setResult] = useState<DeductionResult | null>(null)
   const remaining = useCountdown(progress.lockedUntil)
   const finished = progress.solved || progress.revealed
+  const room = useGameStore((s) => (s.room?.scenario ? s.room : null))
 
   const { deduction } = scenario
   const parts = useMemo(() => parseTemplate(deduction.template), [deduction.template])
@@ -123,6 +125,18 @@ function DeductionSheetView({ onSolved }: { onSolved: () => void }) {
         </div>
       )}
 
+      {room?.state.lastReport && !room.state.lastReport.solved && (
+        <div key={room.state.attempts} className="mt-6 flex items-start gap-3 rounded border-2 border-red-800/60 bg-red-800/10 px-4 py-3 text-red-900 animate-shake">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" />
+          <div>
+            <p className="font-semibold">
+              Last report: {room.state.lastReport.correct} of {room.state.lastReport.total} answers were correct.
+            </p>
+            <p className="text-sm opacity-80">The report doesn't say which. Talk it over before you sign again.</p>
+          </div>
+        </div>
+      )}
+
       {result && !result.solved && result.unansweredIds.length === 0 && (
         <div key={progress.attempts} className="mt-6 flex items-start gap-3 rounded border-2 border-red-800/60 bg-red-800/10 px-4 py-3 text-red-900 animate-shake">
           <TriangleAlert className="mt-0.5 size-5 shrink-0" />
@@ -147,27 +161,31 @@ function DeductionSheetView({ onSolved }: { onSolved: () => void }) {
         </p>
       )}
 
-      <footer className="mt-8 flex items-center justify-between gap-4 border-t border-ink/20 pt-5">
-        <span className="text-xs tracking-wider text-ink-soft uppercase">
-          {answered}/{deduction.questions.length} filled · {progress.attempts} report{progress.attempts === 1 ? '' : 's'} filed
-        </span>
-        <button
-          type="button"
-          disabled={!complete || conflicts.length > 0 || remaining > 0 || finished}
-          onClick={onSubmit}
-          className="flex items-center gap-2 rounded bg-red-800 px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-stone-500"
-        >
-          {remaining > 0 ? (
-            <>
-              <Hourglass className="size-4" /> Review your theory · {formatSeconds(remaining)}
-            </>
-          ) : (
-            <>
-              <Gavel className="size-4" /> Submit report
-            </>
-          )}
-        </button>
-      </footer>
+      {room ? (
+        <SignOffPanel room={room} ready={complete && conflicts.length === 0 && remaining === 0 && !finished} remaining={remaining} />
+      ) : (
+        <footer className="mt-8 flex items-center justify-between gap-4 border-t border-ink/20 pt-5">
+          <span className="text-xs tracking-wider text-ink-soft uppercase">
+            {answered}/{deduction.questions.length} filled · {progress.attempts} report{progress.attempts === 1 ? '' : 's'} filed
+          </span>
+          <button
+            type="button"
+            disabled={!complete || conflicts.length > 0 || remaining > 0 || finished}
+            onClick={onSubmit}
+            className="flex items-center gap-2 rounded bg-red-800 px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-stone-500"
+          >
+            {remaining > 0 ? (
+              <>
+                <Hourglass className="size-4" /> Review your theory · {formatSeconds(remaining)}
+              </>
+            ) : (
+              <>
+                <Gavel className="size-4" /> Submit report
+              </>
+            )}
+          </button>
+        </footer>
+      )}
     </div>
   )
 }
@@ -276,5 +294,71 @@ function BlankSelect({
         {question.label}
       </span>
     </label>
+  )
+}
+
+/** Co-op: the shared report is filed once every detective who is online has signed it. */
+function SignOffPanel({ room, ready, remaining }: { room: RoomSession; ready: boolean; remaining: number }) {
+  const signOff = useGameStore((s) => s.signOffReport)
+  const { state } = room
+  const online = onlinePlayers(room)
+  const signed = state.signedOff.includes(room.me)
+
+  return (
+    <footer className="mt-8 border-t border-ink/20 pt-5">
+      <p className="text-xs text-ink-soft">
+        Everyone fills in the same report. It is filed when every detective online has signed; changing any answer clears the signatures.
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {state.players.map((p) => {
+          const isSigned = state.signedOff.includes(p.id)
+          const away = !online.includes(p.id)
+          return (
+            <li
+              key={p.id}
+              className={`flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs ${
+                isSigned ? 'border-emerald-800/60 bg-emerald-700/10 text-emerald-900' : 'border-ink/25 text-ink-soft'
+              }`}
+            >
+              {isSigned ? <Check className="size-3.5" /> : <PenLine className="size-3.5" />}
+              {p.name}
+              {p.id === room.me && ' (you)'}
+              <span className="opacity-70">· {isSigned ? 'signed' : away ? 'away' : 'not signed'}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <span className="text-xs tracking-wider text-ink-soft uppercase">
+          {state.attempts} report{state.attempts === 1 ? '' : 's'} filed
+        </span>
+        {signed ? (
+          <button
+            type="button"
+            onClick={() => signOff(false)}
+            className="flex items-center gap-2 rounded border border-ink/30 px-5 py-2.5 text-sm text-ink hover:bg-black/5"
+          >
+            Withdraw my signature
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => signOff(true)}
+            className="flex items-center gap-2 rounded bg-red-800 px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-stone-500"
+          >
+            {remaining > 0 ? (
+              <>
+                <Hourglass className="size-4" /> Review your theory · {formatSeconds(remaining)}
+              </>
+            ) : (
+              <>
+                <Gavel className="size-4" /> Sign off report
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    </footer>
   )
 }

@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Spline,
   Stamp,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -18,7 +19,9 @@ import { resolveDifficulty } from '../../engine/difficulty'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useAudioStore } from '../../store/audioStore'
 import { useAuthStore } from '../../store/authStore'
+import { HAS_SERVER } from '../../db/serverApi'
 import { useGameStore } from '../../store/gameStore'
+import { onlinePlayers } from '../../sync/roomSync'
 import { useProgress, useScenario } from '../../store/hooks'
 import type { WorkspaceView } from '../../types/game'
 import { DifficultyMeter } from '../shared/DifficultyMeter'
@@ -39,6 +42,8 @@ export function TopBar() {
   const setBriefingOpen = useGameStore((s) => s.setBriefingOpen)
   const setLibraryOpen = useGameStore((s) => s.setLibraryOpen)
   const resetCase = useGameStore((s) => s.resetCase)
+  const setCoopOpen = useGameStore((s) => s.setCoopOpen)
+  const room = useGameStore((s) => s.room)
   const muted = useAudioStore((s) => s.muted)
   const toggleMuted = useAudioStore((s) => s.toggleMuted)
   const isMobile = useIsMobile()
@@ -56,8 +61,10 @@ export function TopBar() {
     { label: muted ? 'Unmute music' : 'Mute music', icon: muted ? VolumeX : Volume2, onClick: toggleMuted, pressed: muted },
     { label: 'Case library', icon: FolderOpen, onClick: () => setLibraryOpen(true) },
     { label: 'Case briefing', icon: BookOpen, onClick: () => setBriefingOpen(true) },
-    { label: 'Reset case', icon: RotateCcw, onClick: confirmReset },
   ]
+  if (HAS_SERVER) actions.splice(1, 0, { label: room ? `Room ${room.code}` : 'Play together', icon: Users, onClick: () => setCoopOpen(true) })
+  // A shared board is never wiped by one player.
+  if (!room?.scenario) actions.push({ label: 'Reset case', icon: RotateCcw, onClick: confirmReset })
   if (user)
     actions.push({
       label: 'Log out',
@@ -87,6 +94,21 @@ export function TopBar() {
           <div className="truncate font-typewriter text-[15px] text-stone-100 sm:text-[17px]">{scenario.title}</div>
         </div>
       </button>
+
+      {room && (
+        <button
+          type="button"
+          onClick={() => setCoopOpen(true)}
+          title="Co-op room"
+          className="hidden shrink-0 items-center gap-2 rounded-md bg-emerald-950/60 px-2.5 py-1.5 text-xs text-emerald-200 ring-1 ring-emerald-500/30 transition hover:bg-emerald-900/60 sm:flex"
+        >
+          <Users className="size-3.5" />
+          <span className="font-mono tracking-wider">{room.code}</span>
+          <span className="text-emerald-300/80">
+            {room.state.status === 'lobby' ? 'lobby' : `${onlinePlayers(room).length}/${room.state.players.length} online`}
+          </span>
+        </button>
+      )}
 
       {/* View switch */}
       <nav className="flex shrink-0 rounded-lg bg-black/40 p-1 ring-1 ring-white/5 md:mx-auto" aria-label="Workspace view">

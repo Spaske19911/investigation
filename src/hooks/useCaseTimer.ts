@@ -15,9 +15,11 @@ export function useCaseTimerController() {
   const finished = useGameStore((s) => Boolean(s.progress[s.activeScenarioId]?.solved || s.progress[s.activeScenarioId]?.revealed))
   const resume = useGameStore((s) => s.timerResume)
   const pause = useGameStore((s) => s.timerPause)
+  // A co-op room runs on the room's own clock (from when the host started).
+  const inRoom = useGameStore((s) => Boolean(s.room))
 
   useEffect(() => {
-    if (finished) return pause()
+    if (finished || inRoom) return pause()
     let lastActivity = Date.now()
     let idle = false
 
@@ -63,7 +65,7 @@ export function useCaseTimerController() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onPageHide)
     }
-  }, [activeId, finished, resume, pause])
+  }, [activeId, finished, inRoom, resume, pause])
 }
 
 /** Mounted once inside the game (not on the login screen). */
@@ -74,14 +76,23 @@ export function CaseTimerController() {
 
 /** The open case's time, re-rendering every second while the clock runs. */
 export function useCaseElapsed(): { ms: number; running: boolean; solved: boolean } {
-  const progress = useGameStore((s) => s.progress[s.activeScenarioId])
-  const timer = useGameStore((s) => (s.timer?.caseId === s.activeScenarioId ? s.timer : null))
+  const solo = useGameStore((s) => s.progress[s.activeScenarioId])
+  const soloTimer = useGameStore((s) => (s.timer?.caseId === s.activeScenarioId ? s.timer : null))
+  const room = useGameStore((s) => (s.room?.scenario ? s.room : null))
+  const roomClock = room?.state.startedAt != null ? { started: room.state.startedAt - room.skew, ended: room.state.endedAt === null ? null : room.state.endedAt - room.skew } : null
+  const ticking = roomClock ? roomClock.ended === null : Boolean(soloTimer)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!timer) return
+    if (!ticking) return
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
-  }, [timer])
+  }, [ticking])
+  if (room) {
+    const ms = roomClock ? Math.max(0, (roomClock.ended ?? now) - roomClock.started) : 0
+    return { ms, running: ticking, solved: room.state.status === 'solved' }
+  }
+  const progress = solo
+  const timer = soloTimer
   const base = progress?.elapsedMs ?? 0
   return {
     ms: progress?.solvedMs ?? base + (timer ? Math.max(0, now - timer.since) : 0),

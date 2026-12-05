@@ -30,6 +30,8 @@ export interface BoardCard {
   y: number
   rotation: number
   z: number
+  /** Co-op: the player who pinned it. */
+  pinnedBy?: string
 }
 
 export interface Connection {

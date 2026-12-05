@@ -88,16 +88,21 @@ function CodeLock({ envelope }: { envelope: SealedEnvelope }) {
   const [shakeKey, setShakeKey] = useState(0)
   const passcode = envelope.passcode!
 
-  const submit = (e: FormEvent) => {
+  const [checking, setChecking] = useState(false)
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!value.trim()) return
-    if (unlockWithPasscode(envelope.id, value)) return
+    if (!value.trim() || checking) return
+    // Solo: checked here. Co-op: the server checks it (the code isn't sent to players).
+    setChecking(true)
+    const opened = await unlockWithPasscode(envelope.id, value)
+    setChecking(false)
+    if (opened) return
     setWrong((n) => n + 1)
     setShakeKey((k) => k + 1)
   }
 
   return (
-    <form onSubmit={submit} className="mt-5 rounded-sm border border-brass/30 bg-black/30 px-4 py-4">
+    <form onSubmit={(e) => void submit(e)} className="mt-5 rounded-sm border border-brass/30 bg-black/30 px-4 py-4">
       <label className="flex items-center justify-center gap-2 text-sm text-brass-bright">
         <KeyRound className="size-4" /> {passcode.prompt}
       </label>
@@ -116,7 +121,7 @@ function CodeLock({ envelope }: { envelope: SealedEnvelope }) {
             wrong > 0 ? 'border-red-700/70' : 'border-stone-600 focus:border-brass'
           }`}
         />
-        <button type="submit" className="rounded-sm bg-brass px-4 text-sm font-semibold text-noir-950 hover:bg-brass-bright">
+        <button type="submit" disabled={checking} className="rounded-sm bg-brass px-4 text-sm font-semibold text-noir-950 hover:bg-brass-bright disabled:opacity-60">
           Unlock
         </button>
       </div>

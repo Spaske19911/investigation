@@ -217,6 +217,47 @@ computer and phone sees the same library. To connect the game, set
 - Without `API_URL`, the game works as before. The address is built into the
   game when it is built, so redeploy after changing it.
 
+## Co-op (2–4 players)
+
+With the case server connected, **Play together** in the top bar (Users icon)
+opens a room for the case on your desk. Others join with the room code
+(`GH-4821`) or the invite link (`…/?room=GH-4821`). Every player needs an
+account. Solo play is unchanged.
+
+- **Roles.** When the host starts, roles are dealt in join order:
+
+  | Players | Roles |
+  | --- | --- |
+  | 4 | one each: Field Detective, Interrogator, Digital Forensics Analyst, Medical Examiner |
+  | 3 | Field Detective · Interrogator · Analyst + Medical Examiner |
+  | 2 | Field Detective + Medical Examiner · Interrogator + Analyst |
+
+- **Who holds which file.** A document goes to a role by its kind:
+  - police report → Field Detective
+  - transcript → Interrogator
+  - phone log and receipt → Analyst
+  - forensic report and letter → Medical Examiner
+
+  A document's optional `"role"` field overrides this. A role with no starting
+  file takes one from the role holding the most. Files held by someone else show
+  a lock and "Held by: name (role)".
+- **Shared board.** Pins, card moves, strings, unlocked envelopes, hints and the
+  closing report are the same for everyone. The board updates about once a second
+  and shows a toast when a teammate pins or ties something. Rules and code locks
+  are checked on the server.
+- **Closing report.** Everyone edits one report. It is filed when every player
+  who is online has pressed **Sign off report**. Changing any answer clears all
+  signatures. Wrong reports, the review lock and the attempt limit work as in
+  solo play.
+- **What a player's browser receives.** Only their own unsealed files. It gets
+  no clue list, answers, codes, unfired rules or suspect roles until the case
+  ends, then the full case for the solution page. Note: the case library still
+  downloads complete server cases for solo play, so a player who digs through
+  the browser's storage could read them there.
+- Reloading the page returns you to your room. **Step out** in the room panel,
+  or picking a solo case, leaves on this device; the room code brings you back.
+  Rooms are deleted 48 hours after their last change.
+
 ## Controls
 
 - Click any sentence, table cell or form value in a document to pin it. Or select
