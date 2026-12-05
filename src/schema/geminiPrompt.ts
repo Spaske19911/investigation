@@ -30,8 +30,10 @@ export interface CasePromptOptions {
    * "marathon": a 30–45 minute case: 8–10 documents, 24–32 clues (~40% red
    * herrings) in plain, detail-rich documents, chained Act 2→3→4 envelopes incl. a passcode lock, 3-step
    * deduction chains and a strike-limited report. Implies `accomplice`.
+   * "epic": a 60–90 minute case on top of the marathon rules: 12–14 documents,
+   * 35–45 clues, four sealed acts with two code locks. Implies `accomplice`.
    */
-  length?: 'standard' | 'marathon'
+  length?: 'standard' | 'marathon' | 'epic'
 }
 
 /** Output instructions per target. The API path uses JSON mode, so it gets the strict version. */
@@ -104,6 +106,27 @@ Closing report: set "deduction.maxAttempts": 3.
 
 Output budget: this case is long. Write compact JSON (no indentation, no line breaks inside the object) so it fits in one reply. Never shorten content to save space.`
 
+const EPIC_SECTION = `
+EPIC STRUCTURE (60–90 minutes of play). This extends MARATHON STRUCTURE; where they conflict, this section wins.
+Size: 12–14 documents in total, 35–45 clues (~40% red herrings), 6–7 suspects (1 killer, 1 accomplice, 2–3 "red-herring", 2 "innocent").
+
+Documents: everything listed for a marathon, plus: a second interview round (suspects re-questioned after new evidence, contradicting their first statements), a personal item (diary, notebook or letters), a second log of a different kind (access cards, parking, GPS or e-mail headers), and an official record (land registry, court file, insurance or company register). Each starting document is long: several paragraphs, rows or dialogue lines of detail.
+
+Acts (envelopes, ids env-part2 … env-part5):
+- Act 1: 5–6 starting documents.
+- Act 2, "env-part2": opened by a rule tying two STARTING clues that expose the killer's first lie. Holds 2 documents.
+- Act 3, "env-part3": a CODE LOCK (see PASSCODE PUZZLES). Its "sources" combine one starting document and one document from Act 2. Holds 2 documents.
+- Act 4, "env-part4": opened by a rule that needs at least one clue found inside env-part3. Holds 1–2 documents.
+- Act 5, "env-part5": a second CODE LOCK, of a different kind than the first (e.g. a date-based PIN vs. a safe combination), whose "sources" include a document from Act 4. Holds the final proof.
+- The motive is in Act 2 or 3. The accomplice's act is proven in Act 4 or 5. The killer is not provable before Act 4, but the reader can suspect them from Act 1.
+
+Deduction chains: at least four three-step chains (each step in a different document). At least one chain crosses three acts.
+Twists: one red-herring suspect looks guilty until Act 3 clears them; one starting statement that seems true is exposed as a lie in Act 4.
+
+Closing report: "deduction.maxAttempts": 3.
+
+Output budget: this is the largest case the game supports. Write compact JSON on one line and keep the prose tight (no repeated paragraphs), but never drop documents, clues or acts to save space.`
+
 const DEDUCTION_SOLO = `- Deduction: exactly 4 questions, in this order: "killer" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). The template uses each {{id}} once and reads as a short closing statement.`
 
 const DEDUCTION_ACCOMPLICE = `- Deduction: exactly 5 questions, in this order: "killer" (source suspect), "accomplice" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). killer, accomplice and cleared must have three different correct suspects. The template uses each {{id}} once. Because the player may put any suspect in any blank, word the template so it stays grammatical for any name and gender, e.g. "Killer: {{killer}}. Accomplice who opened the way: {{accomplice}}."`
@@ -171,7 +194,9 @@ STYLE
 - Grounded noir: rain, rivers and harbours, neon, cheap coffee. Clinical about violence, no gore.
 - Fully original names, businesses and plot; real cities are fine as settings. Do not reuse the example case's characters, places or twist.`
 
-const isMarathon = (o: CasePromptOptions) => o.length === 'marathon'
+const isEpic = (o: CasePromptOptions) => o.length === 'epic'
+/** Epic cases follow every marathon rule, plus EPIC STRUCTURE. */
+const isMarathon = (o: CasePromptOptions) => o.length === 'marathon' || isEpic(o)
 /** Marathon cases always have an accomplice. */
 const hasAccomplice = (o: CasePromptOptions) => Boolean(o.accomplice) || isMarathon(o)
 
@@ -182,7 +207,7 @@ function systemInstruction(format: string, options: CasePromptOptions): string {
     LANGUAGE: `in ${options.language ?? 'English'}`,
     DEDUCTION: hasAccomplice(options) ? DEDUCTION_ACCOMPLICE : DEDUCTION_SOLO,
     ACCOMPLICE: hasAccomplice(options) ? ACCOMPLICE_SECTION + '\n' : '',
-    MARATHON: marathon ? MARATHON_SECTION + '\n' : '',
+    MARATHON: marathon ? MARATHON_SECTION + '\n' + (isEpic(options) ? EPIC_SECTION + '\n' : '') : '',
     ENVELOPES: marathon ? ENVELOPES_MARATHON : ENVELOPES_STANDARD,
     NOTES: marathon ? NOTES_MARATHON : NOTES_STANDARD,
   }
@@ -205,12 +230,15 @@ export function buildCasePrompt(options: CasePromptOptions = {}): string {
   const { theme, episode = 2, difficulty = 'medium', existingTitles = [], language } = options
   const accomplice = hasAccomplice(options)
   const marathon = isMarathon(options)
-  const level = getDifficultyMeta(options.level ?? promptDifficultyLevel(difficulty, { accomplice, marathon }))
+  const epic = isEpic(options)
+  const level = getDifficultyMeta(options.level ?? promptDifficultyLevel(difficulty, { accomplice, marathon, epic }))
   return [
     `Write a new case for Noir Casefiles.`,
     ``,
     `Episode number: ${episode}`,
-    marathon
+    epic
+      ? `Length: EPIC (60–90 minutes). Follow MARATHON STRUCTURE and EPIC STRUCTURE exactly: 12–14 documents, 35–45 clues (~40% red herrings), env-part2 (rule) → env-part3 (code lock) → env-part4 (rule) → env-part5 (code lock), maxAttempts 3.`
+      : marathon
       ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 24–32 clues (~40% red herrings), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
       : `Difficulty: ${difficulty}. ${accomplice ? ACCOMPLICE_SIZE[difficulty] : DIFFICULTY[difficulty]}`,
     accomplice ? 'Structure: one killer + one accomplice, 5-question closing report.' : '',
@@ -220,7 +248,7 @@ export function buildCasePrompt(options: CasePromptOptions = {}): string {
     existingTitles.length ? `Existing titles to avoid: ${existingTitles.join('; ')}` : '',
     ``,
     marathon
-      ? `Here is a short, valid example case. It shows the JSON format and writing quality only. Your case must be about three times larger, and its detective notes are more leading than allowed. Do NOT copy its content:`
+      ? `Here is a short, valid example case. It shows the JSON format and writing quality only. Your case must be about ${epic ? 'five' : 'three'} times larger, and its detective notes are more leading than allowed. Do NOT copy its content:`
       : `Here is a complete, valid example case. Match its structure and level of detail, NOT its content:`,
     JSON.stringify(harborLights),
     accomplice ? `\n${ACCOMPLICE_EXAMPLE}` : '',

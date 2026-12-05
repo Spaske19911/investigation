@@ -407,7 +407,9 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [target, setTarget] = useState<PromptTarget>('claude')
   const [accomplice, setAccomplice] = useState(false)
-  const [marathon, setMarathon] = useState(false)
+  // Long cases by default: the player asked for them.
+  const [length, setLength] = useState<'standard' | 'marathon' | 'epic'>('epic')
+  const long = length !== 'standard'
   const [language, setLanguage] = useState('English')
   const assistant = target === 'claude' ? 'Claude (claude.ai)' : 'Gemini'
   const nextEpisode = useGameStore((s) => Math.max(0, ...Object.values(s.library).map((e) => e.scenario.episode)) + 1)
@@ -416,12 +418,12 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
     buildCopyPastePrompt({
       theme: theme.trim() || undefined,
       difficulty,
-      level: promptDifficultyLevel(difficulty, { accomplice, marathon }),
+      level: promptDifficultyLevel(difficulty, { accomplice, marathon: length === 'marathon', epic: length === 'epic' }),
       episode: nextEpisode,
       existingTitles,
       target,
-      accomplice: accomplice || marathon,
-      length: marathon ? 'marathon' : 'standard',
+      accomplice: accomplice || long,
+      length,
       language: language.trim() || undefined,
     })
 
@@ -454,11 +456,14 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
         <label className="flex items-center gap-2 text-sm text-ink">
           Difficulty
           <select
-            value={marathon ? 'marathon' : difficulty}
+            value={long ? length : difficulty}
             onChange={(e) => {
               const v = e.target.value
-              setMarathon(v === 'marathon')
-              if (v !== 'marathon') setDifficulty(v as typeof difficulty)
+              if (v === 'marathon' || v === 'epic') setLength(v)
+              else {
+                setLength('standard')
+                setDifficulty(v as typeof difficulty)
+              }
             }}
             className="rounded-sm border border-ink/30 bg-white/60 px-2 py-1 text-sm"
           >
@@ -466,6 +471,7 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
             <option value="marathon">Marathon (30–45 min)</option>
+            <option value="epic">Epic (60–90 min)</option>
           </select>
         </label>
         <div className="flex overflow-hidden rounded-sm border border-ink/30 text-sm" role="group" aria-label="Assistant">
@@ -484,8 +490,8 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
         <label className="flex items-center gap-1.5 text-sm text-ink" title="One killer + one accomplice, 5-question closing report">
           <input
             type="checkbox"
-            checked={accomplice || marathon}
-            disabled={marathon}
+            checked={accomplice || long}
+            disabled={long}
             onChange={(e) => setAccomplice(e.target.checked)}
             className="accent-red-800"
           />
@@ -504,7 +510,7 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
           <option value="Serbian (Cyrillic script)" />
         </datalist>
         <span className="text-xs text-ink-soft">
-          Episode {nextEpisode} · Težina {promptDifficultyLevel(difficulty, { accomplice, marathon })}/10
+          Episode {nextEpisode} · Težina {promptDifficultyLevel(difficulty, { accomplice, marathon: length === 'marathon', epic: length === 'epic' })}/10
         </span>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={onNext} className="rounded px-3 py-1.5 text-sm text-ink-soft hover:bg-black/10">

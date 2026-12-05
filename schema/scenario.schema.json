@@ -13,7 +13,7 @@
       "maximum": 9007199254740991
     },
     "difficulty": {
-      "description": "Difficulty 1–10: 1–2 intro, 3–4 easy, 5–6 medium (accomplice), 7–8 hard, 9–10 extreme 3-act marathon",
+      "description": "Difficulty 1–10: 1–2 intro, 3–4 easy, 5–6 medium (accomplice), 7–8 hard, 9 extreme 3-act marathon, 10 epic 4–5-act case (60–90 min)",
       "type": "integer",
       "minimum": 1,
       "maximum": 10

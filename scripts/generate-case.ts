@@ -29,6 +29,7 @@ const { values } = parseArgs({
     'strict-schema': { type: 'boolean', default: false },
     accomplice: { type: 'boolean', short: 'a', default: false },
     marathon: { type: 'boolean', default: false },
+    epic: { type: 'boolean', default: false },
     language: { type: 'string', short: 'l' },
     level: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
@@ -44,7 +45,8 @@ if (values.help) {
   -m, --model <id>          Gemini model (default: $GEMINI_MODEL or gemini-3.8-flash)
       --attempts <n>        Repair rounds when validation fails (default: 3)
   -a, --accomplice          Killer + accomplice case (5-question closing report)
-      --marathon            30–45 min case: 8–10 docs, 22–30 clues, 3 chained acts, passcode lock
+      --marathon            30–45 min case: 8–10 docs, 24–32 clues, 3 chained acts, passcode lock
+      --epic                60–90 min case: 12–14 docs, 35–45 clues, 4 chained acts, 2 code locks
       --level <1-10>        Value for the case's "difficulty" field (default: from the options above)
   -l, --language <name>     Language of the case text, e.g. "Serbian (Latin script)"
       --strict-schema       Also enforce the JSON Schema via Gemini structured output`)
@@ -97,7 +99,7 @@ const promptOptions: CasePromptOptions = {
   existingTitles: existing.map((c) => c.title),
   accomplice: values.accomplice,
   language: values.language,
-  length: values.marathon ? 'marathon' : 'standard',
+  length: values.epic ? 'epic' : values.marathon ? 'marathon' : 'standard',
 }
 
 const history: Content[] = [
@@ -107,7 +109,7 @@ const history: Content[] = [
   },
 ]
 
-console.log(`Writing episode ${episode} with ${model} (${values.marathon ? 'marathon' : difficulty}${values.accomplice || values.marathon ? ', with accomplice' : ''})${values.theme ? `: "${values.theme}"` : ''}…`)
+console.log(`Writing episode ${episode} with ${model} (${promptOptions.length !== 'standard' ? promptOptions.length : difficulty}${values.accomplice || promptOptions.length !== 'standard' ? ', with accomplice' : ''})${values.theme ? `: "${values.theme}"` : ''}…`)
 
 for (let attempt = 1; attempt <= maxAttempts + 1; attempt++) {
   const started = Date.now()
@@ -119,7 +121,7 @@ for (let attempt = 1; attempt <= maxAttempts + 1; attempt++) {
       responseMimeType: 'application/json',
       ...(values['strict-schema'] ? { responseJsonSchema: scenarioJsonSchema() } : {}),
       temperature: 1,
-      ...(values.marathon ? { maxOutputTokens: 65536 } : {}),
+      ...(promptOptions.length !== 'standard' ? { maxOutputTokens: 65536 } : {}),
     },
   })
   const text = response.text ?? ''

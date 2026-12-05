@@ -156,7 +156,14 @@ These fields are optional too. Older cases are unaffected.
   - After a wrong report the form locks for 15 s, 30 s, 60 s, then 2 min. The lock survives a page reload.
   - When the attempts run out the case goes cold: the player can reveal the solution (stamped *Unsolved*) or replay.
 - **Board tools**: a search bar matches card titles, details, people and your own notes, ignoring case and diacritics. Category chips filter by type. Cards that don't match are dimmed, not hidden, so strings stay readable. Hover a card and click the note icon to add a sticky note (≤80 characters, saved with your progress).
-- **Generating one**: choose **Marathon (30–45 min)** in **Case library → Write with AI**, use `schema/claude-prompt-marathon.md` / `schema/gemini-prompt-marathon.md`, or run `npm run case:generate -- --marathon --language "Serbian (Latin script)"`. A marathon case is 8–10 documents and 22–30 clues of JSON. The CLI raises `maxOutputTokens` to 65,536 for this; use a model that supports that much output.
+- **Generating one**: choose **Marathon (30–45 min)** in **Case library → Write with AI**, use `schema/claude-prompt-marathon.md` / `schema/gemini-prompt-marathon.md`, or run `npm run case:generate -- --marathon --language "Serbian (Latin script)"`. A marathon case is 8–10 documents and 24–32 clues of JSON. The CLI raises `maxOutputTokens` to 65,536 for this; use a model that supports that much output.
+
+### Epic cases (60–90 minutes)
+
+All marathon rules, plus: 12–14 documents, 35–45 clues, 6–7 suspects, four sealed acts (`env-part2` rule → `env-part3` code lock → `env-part4` rule → `env-part5` second code lock), a second interview round, and at least four three-step deduction chains. Difficulty 10 ("Epski slučaj").
+
+- **Generating one**: **Epic (60–90 min)** is the default in **Case library → Write with AI**. Or use `schema/gemini-prompt-epic.md` / `schema/claude-prompt-epic.md`, or run `npm run case:generate -- --epic --language "Serbian (Latin script)"`.
+- The reply is close to the model's output limit (65,536 tokens). If it comes back cut off, ask the model to "continue exactly where you stopped", or generate again.
 
 ### Difficulty scale (1–10)
 

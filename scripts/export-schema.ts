@@ -5,6 +5,7 @@
  *   claude-prompt.md      Full copy-paste prompt for claude.ai
  *   *-accomplice.md       Same, for killer + accomplice cases
  *   *-marathon.md         30–45 minute cases (chained acts, passcodes, red herrings)
+ *   *-epic.md             60–90 minute cases (4 sealed acts, 2 code locks)
  *
  *   npm run case:schema -- [--theme "…"] [--language "Serbian (Latin script)"]
  */
@@ -25,6 +26,7 @@ for (const target of ['gemini', 'claude'] as const) {
     { suffix: '', accomplice: false, length: 'standard' },
     { suffix: '-accomplice', accomplice: true, length: 'standard' },
     { suffix: '-marathon', accomplice: true, length: 'marathon' },
+    { suffix: '-epic', accomplice: true, length: 'epic' },
   ] as const
   for (const v of variants) {
     const name = `${target}-prompt${v.suffix}.md`
