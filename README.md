@@ -245,6 +245,10 @@ account. Solo play is unchanged.
   closing report are the same for everyone. The board updates about once a second
   and shows a toast when a teammate pins or ties something. Rules and code locks
   are checked on the server.
+- **Chat.** The speech-bubble button in the bottom-left corner opens the room's
+  chat, in the lobby and during the case. A teammate's message shows a toast and
+  an unread count while the chat is closed. Enter sends; Shift+Enter starts a
+  new line.
 - **Closing report.** Everyone edits one report. It is filed when every player
   who is online has pressed **Sign off report**. Changing any answer clears all
   signatures. Wrong reports, the review lock and the attempt limit work as in

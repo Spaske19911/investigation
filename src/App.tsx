@@ -1,4 +1,5 @@
 import { AuthScreen } from './components/auth/AuthScreen'
+import { ChatPanel } from './components/coop/ChatPanel'
 import { CoopModal } from './components/coop/CoopModal'
 import { EvidenceBoard } from './components/board/EvidenceBoard'
 import { DeductionModal } from './components/deduction/DeductionModal'
@@ -73,6 +74,7 @@ export default function App() {
       <BriefingModal />
       <CaseLibraryModal />
       <CoopModal />
+      <ChatPanel />
     </div>
   )
 }

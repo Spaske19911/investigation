@@ -1,8 +1,9 @@
 import { ONLINE_MS } from '../engine/coop'
 import { RoomError, normalizeRoomCode, roomApi, type RoomPreview } from '../db/roomApi'
 import { useAuthStore } from '../store/authStore'
+import { useChatStore } from '../store/chatStore'
 import { createEmptyProgress, roomProgress, selectScenario, setRoomTransport, useGameStore, type RoomSession } from '../store/gameStore'
-import type { ActionResult, RoomAction, RoomEvent, RoomState } from '../types/coop'
+import type { ActionResult, ChatMessage, RoomAction, RoomEvent, RoomState } from '../types/coop'
 import type { ClueId } from '../types/scenario'
 
 /**
@@ -21,6 +22,9 @@ let pollTimer: number | undefined
 let lastSeq = -1
 let caseLoading: Promise<void> | null = null
 let lastAutoFile = 0
+/** Newest chat message this device has (0: none yet, so the first poll fetches the latest page quietly). */
+let lastMessageId = 0
+let chatPrimed = false
 /** Card moves not yet confirmed by the server. */
 const pending = new Map<ClueId, { x: number; y: number }>()
 let moveTimer: number | undefined
@@ -113,6 +117,27 @@ function maybeFileReport(room: RoomSession) {
   void send({ type: 'SIGN_OFF_DEDUCTION', signed: true })
 }
 
+/** New chat lines: a toast for a teammate's message while the chat is closed (not for history on joining). */
+function receiveMessages(messages: ChatMessage[], fromPoll = true) {
+  if (!active) return
+  const fresh = useChatStore.getState().receive(messages, active.me)
+  // Only a poll moves the cursor: a teammate's message saved just before one's own must still be fetched.
+  if (fromPoll) lastMessageId = Math.max(lastMessageId, ...messages.map((m) => m.id))
+  if (chatPrimed && !useChatStore.getState().open) {
+    const theirs = fresh.filter((m) => m.by !== active!.me)
+    const latest = theirs.at(-1)
+    if (latest) game().pushToast({ tone: 'info', title: `${latest.name} wrote`, message: latest.text.length > 120 ? `${latest.text.slice(0, 117)}…` : latest.text })
+  }
+  chatPrimed = true
+}
+
+/** Sends a chat message; throws with a reason the panel can show. */
+export async function sendChat(text: string): Promise<void> {
+  if (!active) throw new RoomError('You are not in a room.', 0)
+  const { message } = await roomApi.say(active.token, active.code, text)
+  receiveMessages([message], false)
+}
+
 /** Ids of players heard from recently. */
 export function onlinePlayers(room: Pick<RoomSession, 'presence' | 'skew' | 'state' | 'me'>): string[] {
   const serverNow = Date.now() + room.skew
@@ -153,9 +178,10 @@ async function poll() {
   if (!active) return
   const { code, token } = active
   try {
-    const res = await roomApi.poll(token, code, game().room?.version ?? 0)
+    const res = await roomApi.poll(token, code, game().room?.version ?? 0, lastMessageId)
     if (!active || active.code !== code) return
     if (!res.member) return exit(`You are no longer in room ${code}.`)
+    if (res.messages) receiveMessages(res.messages)
     const room = game().room
     if (res.state) applyState(res.version, res.state, { presence: res.presence, serverNow: res.now })
     else if (room) {
@@ -184,6 +210,11 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function enter(code: string, me: string, token: string, version: number, state: RoomState) {
+  if (active?.code !== code) {
+    useChatStore.getState().reset()
+    lastMessageId = 0
+    chatPrimed = false
+  }
   active = { code, token, me }
   pending.clear()
   localStorage.setItem(ROOM_KEY, code)
@@ -211,6 +242,9 @@ function exit(reason?: string) {
   if (pollTimer !== undefined) window.clearTimeout(pollTimer)
   pollTimer = undefined
   localStorage.removeItem(ROOM_KEY)
+  useChatStore.getState().reset()
+  lastMessageId = 0
+  chatPrimed = false
   if (game().room) game().setRoom(null)
   if (reason) game().pushToast({ tone: 'warning', title: reason })
 }

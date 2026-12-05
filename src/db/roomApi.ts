@@ -1,4 +1,4 @@
-import type { ActionResult, DocumentAccess, RoomAction, RoomState, RoomStatus } from '../types/coop'
+import type { ActionResult, ChatMessage, DocumentAccess, RoomAction, RoomState, RoomStatus } from '../types/coop'
 import type { DocumentId, Scenario, ScenarioId } from '../types/scenario'
 import { API_URL } from './serverApi'
 
@@ -48,7 +48,7 @@ export interface RoomPreview {
 }
 
 export type PollResult =
-  | { member: true; version: number; state?: RoomState; presence: Record<string, number>; now: number }
+  | { member: true; version: number; state?: RoomState; presence: Record<string, number>; messages?: ChatMessage[]; now: number }
   | { member: false; preview: RoomPreview }
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
@@ -57,7 +57,10 @@ export const roomApi = {
   /** Cases stored on the server are sent by id; any other case is sent whole. */
   create: (token: string, name: string, source: { caseId: ScenarioId } | { scenario: Scenario }) =>
     call<RoomSnapshot & { code: string }>(token, '', post({ name, ...source }), 30_000),
-  poll: (token: string, code: string, version: number) => call<PollResult>(token, `/${encodeURIComponent(code)}?v=${version}`),
+  /** `afterMessage`: also fetch chat messages after that id (0: the latest ones). */
+  poll: (token: string, code: string, version: number, afterMessage?: number) =>
+    call<PollResult>(token, `/${encodeURIComponent(code)}?v=${version}${afterMessage === undefined ? '' : `&m=${afterMessage}`}`),
+  say: (token: string, code: string, text: string) => call<{ message: ChatMessage }>(token, `/${encodeURIComponent(code)}/chat`, post({ text })),
   join: (token: string, code: string, name: string) => call<RoomSnapshot>(token, `/${encodeURIComponent(code)}/join`, post({ name })),
   leave: (token: string, code: string) => call<{ version: number }>(token, `/${encodeURIComponent(code)}/leave`, post({})),
   start: (token: string, code: string) => call<RoomSnapshot>(token, `/${encodeURIComponent(code)}/start`, post({})),
