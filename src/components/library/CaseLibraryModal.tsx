@@ -28,6 +28,7 @@ import { buildCopyPastePrompt, type CasePromptOptions, type PromptTarget } from 
 import { formatDuration } from '../../engine/time'
 import { useCaseElapsed } from '../../hooks/useCaseTimer'
 import { parseScenario, type ParseResult } from '../../schema/parseScenario'
+import { useAuthStore } from '../../store/authStore'
 import { useGameStore } from '../../store/gameStore'
 import type { SaveToProjectOptions } from '../../store/gameStore'
 import type { CaseOrigin, LibraryEntry } from '../../types/game'
@@ -118,12 +119,12 @@ function useSaveOnline() {
 }
 
 function OnlineStatus({ state }: { state: OnlineState }) {
-  if (state.kind === 'saved') return <p className="mt-2 text-xs text-emerald-900">Saved online: the case is now on every device.</p>
+  if (state.kind === 'saved') return <p className="mt-2 text-xs text-emerald-900">Saved online: the case is now in every player's library.</p>
   if (state.kind === 'error') return <p className="mt-2 text-xs text-red-800">{state.message}</p>
   return null
 }
 
-/** The admin key unlocks saving to the case server. It stays in this browser only. */
+/** Optional admin key: lets this device replace or delete any online case. It stays in this browser only. */
 function AdminKeyField({ hasKey, onChange }: { hasKey: boolean; onChange: () => void }) {
   const [changing, setChanging] = useState(false)
   const [value, setValue] = useState('')
@@ -154,7 +155,7 @@ function AdminKeyField({ hasKey, onChange }: { hasKey: boolean; onChange: () => 
         type="password"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Admin key (ADMIN_TOKEN)"
+        placeholder="Admin key (optional)"
         autoComplete="off"
         aria-label="Admin key"
         className="w-52 rounded-sm border border-ink/30 bg-white/60 px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
@@ -313,7 +314,10 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
   const elapsed = isActive ? live.ms : (progress?.elapsedMs ?? 0)
   const project = useSaveToProject()
   const online = useSaveOnline()
-  const canWriteOnline = HAS_SERVER && Boolean(getAdminToken())
+  const user = useAuthStore((s) => s.user)
+  const canUpload = HAS_SERVER && Boolean(user || getAdminToken())
+  // Online cases: the player who uploaded it, or the admin key, may delete it.
+  const canDeleteOnline = HAS_SERVER && (Boolean(getAdminToken()) || (Boolean(entry.ownerId) && entry.ownerId === user?.id))
 
   const status = progress?.solved
     ? `Solved${progress.solvedMs != null ? ` · ${formatDuration(progress.solvedMs)}` : ''}`
@@ -352,10 +356,10 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
         <button type="button" onClick={exportJson} title="Download as JSON" className="rounded p-2 text-ink-soft hover:bg-black/10 hover:text-ink">
           <Download className="size-4" />
         </button>
-        {origin === 'imported' && canWriteOnline && (
+        {origin === 'imported' && canUpload && (
           <button
             type="button"
-            title="Upload to the case server, so every device gets it"
+            title="Upload to the case server, so every player gets it"
             aria-label="Save online"
             disabled={online.state.kind === 'busy'}
             onClick={() => void online.save(scenario)}
@@ -376,14 +380,14 @@ function CaseRow({ entry, level }: { entry: LibraryEntry; level: number }) {
             <FolderInput className="size-4" />
           </button>
         )}
-        {(origin === 'imported' || (origin === 'server' && canWriteOnline)) && (
+        {(origin === 'imported' || (origin === 'server' && canDeleteOnline)) && (
           <button
             type="button"
             title={origin === 'server' ? 'Delete from the case server (for everyone)' : 'Delete from library'}
             onClick={() =>
               window.confirm(
                 origin === 'server'
-                  ? `Delete "${scenario.title}" from the case server? It disappears on every device.`
+                  ? `Delete "${scenario.title}" from the case server? It disappears for every player.`
                   : `Delete "${scenario.title}" and its progress?`,
               ) && void deleteCase(scenario.id).catch((e: Error) => window.alert(e.message))
             }
@@ -561,7 +565,9 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
   const online = useSaveOnline()
   const pushToast = useGameStore((s) => s.pushToast)
   const [hasKey, setHasKey] = useState(() => Boolean(getAdminToken()))
-  const saveOnline = HAS_SERVER && hasKey
+  const loggedIn = useAuthStore((s) => Boolean(s.token))
+  // Any logged-in player's import goes to the case server, for everyone.
+  const saveOnline = HAS_SERVER && (loggedIn || hasKey)
 
   const check = (value: string) => {
     setSaveError(null)
@@ -583,11 +589,11 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
     if (saveOnline && !deviceOnly) {
       // Case server: the case appears on every device. Replacing asks inside save().
       if (await online.save(scenario, { play: andPlay })) {
-        pushToast({ tone: 'info', title: 'Saved online', message: `“${scenario.title}” is now on every device.` })
+        pushToast({ tone: 'info', title: 'Saved online', message: `“${scenario.title}” is now in every player's library.` })
         setText('')
         setResult(null)
         onDone()
-      } else if (!getAdminToken()) setHasKey(false)
+      } else setHasKey(Boolean(getAdminToken()))
       return
     }
     if (library[scenario.id]?.origin === 'imported' && !window.confirm(`Replace the imported case "${scenario.title}"? Its progress will be reset.`))
@@ -673,7 +679,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border border-ink/15 bg-white/30 px-3 py-2">
           <p className="flex items-center gap-1.5 text-xs text-ink">
             <Globe className="size-3.5" />
-            {saveOnline ? 'Saved online, for every device.' : 'Enter the admin key to save cases online for every device.'}
+            {saveOnline ? 'Saved online: every player gets it. Only you (or the admin) can replace or delete it.' : 'Log in to save cases online for every player.'}
           </p>
           <AdminKeyField hasKey={hasKey} onChange={() => setHasKey(Boolean(getAdminToken()))} />
         </div>
@@ -681,7 +687,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
 
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {HAS_SERVER && !saveOnline && (
-          <p className="mr-auto self-center text-xs text-ink-soft">Without the key, the case is kept on this device only.</p>
+          <p className="mr-auto self-center text-xs text-ink-soft">Logged out, the case is kept on this device only.</p>
         )}
         {CAN_SAVE_TO_PROJECT && !HAS_SERVER && (
           <p className="mr-auto flex items-center gap-1.5 self-center text-xs text-ink-soft">

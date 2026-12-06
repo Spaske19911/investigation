@@ -8,12 +8,20 @@ import type { Scenario, ScenarioId } from '../types/scenario'
 export const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '')
 export const HAS_SERVER = API_URL !== ''
 
-/* ---------- admin key: needed to save or delete, kept on this device ---------- */
+/* ---------- who may write: any logged-in player, or the admin key ---------- */
+
+/** The admin key may replace or delete any online case. It stays on this device. */
 
 const TOKEN_KEY = 'noir-admin-token'
 export const getAdminToken = () => localStorage.getItem(TOKEN_KEY) ?? ''
 export const setAdminToken = (token: string) =>
   token.trim() ? localStorage.setItem(TOKEN_KEY, token.trim()) : localStorage.removeItem(TOKEN_KEY)
+
+/** The player's session token; registered by the auth store (which imports this file). */
+let sessionToken: () => string | null = () => null
+export const setSessionTokenSource = (source: () => string | null) => {
+  sessionToken = source
+}
 
 /* ---------- offline copy of the server's cases ---------- */
 
@@ -35,6 +43,24 @@ export function writeServerCache(scenarios: unknown[]) {
   }
 }
 
+/** Who uploaded each online case (null = added with the admin key). */
+const OWNERS_KEY = 'noir-server-case-owners'
+export function readServerOwners(): Record<string, string | null> {
+  try {
+    const value = JSON.parse(localStorage.getItem(OWNERS_KEY) ?? '{}')
+    return value && typeof value === 'object' ? value : {}
+  } catch {
+    return {}
+  }
+}
+export function writeServerOwners(owners: Record<string, string | null>) {
+  try {
+    localStorage.setItem(OWNERS_KEY, JSON.stringify(owners))
+  } catch {
+    /* only decides which delete buttons show */
+  }
+}
+
 /* ---------- requests ---------- */
 
 async function request(path: string, init: RequestInit = {}, timeoutMs = 10000) {
@@ -47,28 +73,45 @@ async function request(path: string, init: RequestInit = {}, timeoutMs = 10000) 
   }
 }
 
+/** True when this device can add cases online: logged in, or holding the admin key. */
+export const canWriteServer = () => HAS_SERVER && Boolean(getAdminToken() || sessionToken())
+
+/** The admin key when there is one (it may change any case), else the player's session. */
 const authHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
-  Authorization: `Bearer ${getAdminToken()}`,
+  Authorization: `Bearer ${getAdminToken() || sessionToken() || ''}`,
 })
 
 /** Every case on the server, unvalidated. Throws when the server can't be reached. */
 export async function fetchServerCases(): Promise<unknown[]> {
   const res = await request('/api/cases?full=1')
   if (!res.ok) throw new Error(`The case server answered ${res.status}.`)
-  const body = (await res.json()) as { cases?: { scenario?: unknown }[] }
-  return (body.cases ?? []).map((c) => c.scenario)
+  const body = (await res.json()) as { cases?: { scenario?: unknown; id?: string; ownerId?: string | null }[] }
+  const cases = body.cases ?? []
+  writeServerOwners(Object.fromEntries(cases.filter((c) => c.id).map((c) => [c.id, c.ownerId ?? null])))
+  return cases.map((c) => c.scenario)
 }
 
 export type ServerSaveResult =
-  | { ok: true; status: 'created' | 'replaced'; warnings: string[] }
-  | { ok: false; error: string; exists?: boolean; unauthorized?: boolean; details?: string[] }
+  | { ok: true; status: 'created' | 'replaced'; warnings: string[]; ownerId: string | null }
+  | {
+      ok: false
+      error: string
+      /** The case exists and this player may replace it: ask, then send overwrite. */
+      exists?: boolean
+      /** The admin key was refused (it is cleared). */
+      unauthorized?: boolean
+      details?: string[]
+    }
 
 async function failure(res: Response): Promise<Extract<ServerSaveResult, { ok: false }>> {
   const body = (await res.json().catch(() => ({}))) as { error?: string; errors?: string[]; exists?: boolean }
-  if (res.status === 401) return { ok: false, unauthorized: true, error: 'The admin key is wrong. Enter it again.' }
-  if (res.status === 503) return { ok: false, error: 'The case server is read-only (ADMIN_TOKEN is not set on it).' }
-  return { ok: false, error: body.error ?? `The case server answered ${res.status}.`, exists: body.exists, details: body.errors }
+  if (res.status === 401) {
+    if (getAdminToken()) return { ok: false, unauthorized: true, error: 'The admin key is wrong. Enter it again.' }
+    return { ok: false, error: 'Log in to add cases online.' }
+  }
+  if (res.status === 503) return { ok: false, error: 'The case server is read-only right now.' }
+  return { ok: false, error: body.error ?? `The case server answered ${res.status}.`, exists: res.status === 409 && body.exists, details: body.errors }
 }
 
 const unreachable = { ok: false as const, error: 'The case server could not be reached. Check your connection and try again.' }
@@ -81,8 +124,8 @@ export async function saveServerCase(scenario: Scenario, overwrite = false): Pro
       body: JSON.stringify(scenario),
     })
     if (!res.ok) return failure(res)
-    const body = (await res.json()) as { created: boolean; warnings?: string[] }
-    return { ok: true, status: body.created ? 'created' : 'replaced', warnings: body.warnings ?? [] }
+    const body = (await res.json()) as { created: boolean; warnings?: string[]; case?: { ownerId?: string | null } }
+    return { ok: true, status: body.created ? 'created' : 'replaced', warnings: body.warnings ?? [], ownerId: body.case?.ownerId ?? null }
   } catch {
     return unreachable
   }

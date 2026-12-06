@@ -6,6 +6,7 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
+  setSessionTokenSource,
   type AccountUser,
   type AuthResult,
 } from '../db/serverApi'
@@ -68,3 +69,6 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 )
+
+// Uploading cases uses the player's session (serverApi can't import this store).
+setSessionTokenSource(() => useAuthStore.getState().token)

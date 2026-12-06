@@ -210,11 +210,13 @@ computer and phone sees the same library. To connect the game, set
 
 - Online cases show an **Online** badge. A copy stays on the device, so they
   still open when the server can't be reached.
-- **Import case** saves to the server. That needs the admin key (the server's
-  `ADMIN_TOKEN`), entered once per device and kept only in that browser.
-  Without the key, an imported case stays on that device only.
-- With the key, cases kept on this device get an upload button, and online cases
-  get a delete button. A deleted case disappears for everyone.
+- **Import case** saves to the server when the player is logged in: the case
+  appears in every player's library. Logged out, it stays on that device only.
+- Only the player who uploaded a case can replace or delete it. A deleted case
+  disappears for everyone. Cases kept on this device get an upload button.
+- The admin key (the server's `ADMIN_TOKEN`) is optional. Entered once per
+  device and kept only in that browser, it can replace or delete any online
+  case.
 - **Accounts:** with a server, the game opens on a Log in / Create account
   screen (email + password). Progress is saved to the account, so a case
   continues on any device; when two devices disagree, the newer change wins.

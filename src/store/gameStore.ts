@@ -7,6 +7,8 @@ import {
   HAS_SERVER,
   deleteServerCase,
   fetchServerCases,
+  readServerOwners,
+  writeServerOwners,
   readServerCache,
   saveServerCase,
   writeServerCache,
@@ -130,6 +132,7 @@ for (const scenario of BUILTIN_SCENARIOS) initialLibrary[scenario.id] = { scenar
  */
 function mergeServerCases(current: Record<ScenarioId, LibraryEntry>, raw: unknown[]): Record<ScenarioId, LibraryEntry> {
   const library = { ...current }
+  const owners = readServerOwners()
   for (const [id, entry] of Object.entries(library)) {
     if (entry.origin !== 'server') continue
     if (initialLibrary[id]) library[id] = initialLibrary[id]
@@ -142,7 +145,7 @@ function mergeServerCases(current: Record<ScenarioId, LibraryEntry>, raw: unknow
       continue
     }
     if (library[result.scenario.id]?.origin === 'builtin') continue
-    library[result.scenario.id] = { scenario: result.scenario, origin: 'server' }
+    library[result.scenario.id] = { scenario: result.scenario, origin: 'server', ownerId: owners[result.scenario.id] ?? null }
   }
   return library
 }
@@ -425,12 +428,13 @@ export const useGameStore = create<GameState>()(
           // The server copy is now the one that counts; drop a device-only copy.
           if (entry?.origin === 'imported') await caseDb.remove(scenario.id).catch(() => {})
           writeServerCache([...readServerCache().filter((c) => (c as Scenario)?.id !== scenario.id), scenario])
+          writeServerOwners({ ...readServerOwners(), [scenario.id]: result.ownerId })
           set((s) => {
             // A replaced case may have different clues: its old progress is no longer valid.
             const { [scenario.id]: _stale, ...progress } = s.progress
             void _stale
             return {
-              library: { ...s.library, [scenario.id]: { scenario, origin: 'server', addedAt: Date.now() } },
+              library: { ...s.library, [scenario.id]: { scenario, origin: 'server', addedAt: Date.now(), ownerId: result.ownerId } },
               progress: entry ? progress : s.progress,
             }
           })
