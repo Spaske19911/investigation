@@ -317,7 +317,8 @@ export function EvidenceBoard() {
         <div className="pointer-events-none absolute bottom-16 left-1/2 z-[9500] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-red-500/40 bg-red-950/90 px-4 py-1.5 text-xs text-red-100 shadow-lg animate-toast-in sm:rounded-full">
           <Spline className="size-3.5 shrink-0" />
           <span>
-            Tying string from <span className="inline-block max-w-[16rem] truncate align-bottom font-typewriter">“{pendingText}”</span>: tap another card.
+            <span className="inline-block max-w-[14rem] truncate align-bottom font-typewriter">“{pendingText}”</span>: click another card to tie
+            a red string, or this card again to cancel.
           </span>
           <kbd className="hidden rounded bg-black/40 px-1.5 font-mono text-[10px] sm:inline">Esc</kbd>
         </div>
@@ -329,8 +330,8 @@ export function EvidenceBoard() {
             <Pin className="mx-auto size-10 text-pin/70" />
             <p className="mt-4 font-typewriter text-xl text-stone-300">The board is bare.</p>
             <p className="mt-2 text-sm leading-relaxed text-stone-500">
-              In the case documents, click a sentence, line or row that looks like a lead to pin it here. Then tap a
-              card’s red pin and another card to tie them with string.
+              Click any paragraph, dialogue line or table row in the case documents to pin it here. Then click one
+              card and another to tie them with red string.
             </p>
           </div>
         </div>

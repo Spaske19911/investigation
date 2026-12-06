@@ -169,33 +169,46 @@ body {
 /* Pinnable document text: looks like plain paper until hovered        */
 /* ------------------------------------------------------------------ */
 
-.doc-lead {
+.doc-block {
   position: relative;
   cursor: pointer;
-  border-radius: 2px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  border-radius: 3px;
   transition: background-color 120ms;
 }
-.doc-lead-block { padding: 1px 4px; margin: -1px -4px; }
+p.doc-block, .doc-block-line { padding: 2px 6px; margin-left: -6px; margin-right: -6px; }
+.doc-block-field { border-radius: 3px; }
 @media (hover: hover) {
-  .doc-lead:hover,
-  .doc-lead-row:hover > td { background-color: rgb(255 205 70 / 0.38); }
-  .doc-lead:hover { text-decoration: underline rgb(160 30 30 / 0.45); text-underline-offset: 3px; }
-  .doc-lead-row:hover { background-color: transparent; }
+  .doc-block:not([data-pinned]):hover,
+  .doc-block-row:not([data-pinned]):hover > td { background-color: rgb(255 205 70 / 0.24); }
+  tr.doc-block:hover { background-color: transparent; }
 }
-.doc-lead:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
-/* A lead already on the board: muted, with a check. */
-.doc-lead[data-pinned] { background-color: rgb(120 110 90 / 0.12); }
-.doc-lead-row[data-pinned] { background-color: transparent; }
-.doc-lead-row[data-pinned] > td { background-color: rgb(120 110 90 / 0.12); }
-.lead-check {
-  display: inline-block;
-  width: 0.85em;
-  height: 0.85em;
-  margin-left: 0.25em;
-  vertical-align: -0.05em;
-  color: rgb(21 128 61 / 0.85);
+.doc-block:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
+/* On the board: muted, with a "Pinned" badge; clicking it again does nothing. */
+.doc-block[data-pinned] { cursor: default; background-color: rgb(120 110 90 / 0.1); }
+tr.doc-block[data-pinned] { background-color: transparent; }
+tr.doc-block[data-pinned] > td { background-color: rgb(120 110 90 / 0.1); }
+.pinned-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 0.4em;
+  padding: 0 5px;
+  border-radius: 999px;
+  vertical-align: 0.15em;
+  font-family: var(--font-sans, ui-sans-serif, system-ui);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 15px;
+  color: rgb(21 101 52);
+  background: rgb(21 128 61 / 0.12);
+  white-space: nowrap;
+}
+.paper.link-source {
+  outline: 3px solid rgb(239 68 68);
+  outline-offset: 3px;
+  filter: drop-shadow(0 0 14px rgb(239 68 68 / 0.75));
 }
 .clue-fly {
   position: absolute;

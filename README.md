@@ -126,7 +126,7 @@ Saving to the project only works on the local dev server (`scripts/vite-plugin-c
 
 Authoring conventions:
 
-- **Leads only**: documents are plain text with no markup. Each clue lists `matchPhrases`: 1–3 phrases copied exactly from the text of its `sourceDocumentId`. Only a whole unit that contains a phrase (or at least 60% of it, ignoring case, accents and punctuation) can be clicked: a sentence of a paragraph or note, a dialogue line, a table row, a form field or a heading. Clicking it pins that clue, with the whole unit as the card's text (a row reads `22:45 · SMS · IN · …`). Everything else is plain text; there is no free text selection and no note cards. One card per clue: a pinned lead shows muted with a check, and clicking it again only says it is already on the board. The validator rejects a case whose clue phrase sits in no single unit (for example, one that crosses a sentence break).
+- **Whole blocks, matched clues**: documents are plain text with no markup, and nothing is highlighted. Every paragraph, note, dialogue line, table row and form field is clicked as a whole (no free text selection; headings can't be pinned). Each clue lists `matchPhrases`: 1–3 phrases copied exactly from its `sourceDocumentId`. A block that contains a phrase (or at least 60% of it, ignoring case, accents and punctuation) becomes that clue's card; a block holding two clues makes both cards, each showing its own sentence; any other block becomes a `note_…` card. Cards carry a `blockKey` (`<documentId>:<block path>`), so a pinned block shows a **Pinned** badge and can't be pinned again. Rules and the report use only clue cards; on the board every card looks the same. The validator rejects a clue whose phrase sits in no pinnable block.
   - Older cases with inline `[[clueId|phrase]]` markup are converted when loaded: the markup is removed and each phrase is added to that clue's `matchPhrases`.
   - The validator warns when two clues share one sentence (one click pins one clue).
 - **Sealed documents**: set `envelopeId`. The document unlocks when a rule with `effects.unlockEnvelopeIds` fires, and that rule must use clues found before the envelope opens.
@@ -255,9 +255,8 @@ account. Solo play is unchanged.
 - **Shared board.** Pins, card moves, strings, unlocked envelopes, hints and the
   closing report are the same for everyone. The board updates about once a second
   and shows a toast when a teammate pins or ties something. Rules, code locks and
-  pins are checked on the server: a pin must hold a clue of a file the player holds.
-  Each player's copy of the case includes the clues of their own open files (so
-  their desk knows the leads), never marked as red herrings.
+  pins are checked on the server: a player can pin only blocks of files they hold,
+  and the server decides clue or note (the browser gets no clue list).
 - **Chat.** The speech-bubble button in the bottom-left corner opens the room's
   chat, in the lobby and during the case. A teammate's message shows a toast and
   an unread count while the chat is closed. Enter sends; Shift+Enter starts a
@@ -277,12 +276,12 @@ account. Solo play is unchanged.
 
 ## Controls
 
-- Click a lead in a document to pin it: a sentence, dialogue line, table row or
-  form field that holds a clue lights up under the pointer. Other text can't be
-  pinned, and a lead already on the board is marked with a check.
+- Click any paragraph, note, dialogue line, table row or form field to pin it
+  whole. A pinned block shows a **Pinned** badge and can't be pinned again.
+- Click a card, then another card, to tie a red string (the rules are checked at
+  once). Click the first card again, click the background or press `Esc` to
+  cancel. Moving a card 5 px or more drags it instead.
 - Drag a card to move it. Drag the background to pan. Use the scroll wheel or a
   pinch to zoom; a two-finger trackpad scroll pans.
-- Click a card's red pin, then another card, to tie a string. Press `Esc` to
-  cancel.
 - Click a string to select it, then press **Cut string** or `Delete`.
 - Hover a card and click × to return it to the desk (its strings are removed).

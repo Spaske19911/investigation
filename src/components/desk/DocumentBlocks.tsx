@@ -1,59 +1,54 @@
 import { plainText } from '../../engine/richText'
 import type { DocumentBlock, DocumentKind } from '../../types/scenario'
-import { LeadLine, LeadRow, LeadSentences, LeadText } from './Leads'
+import { PinField, PinLine, PinParagraph, PinRow } from './PinBlocks'
 
 interface Props {
   blocks: DocumentBlock[]
   kind: DocumentKind
+  /** Key prefix of these blocks inside the document (nested sections), matching pinSegments. */
+  prefix?: string
 }
 
-export function DocumentBlocks({ blocks, kind }: Props) {
+export function DocumentBlocks({ blocks, kind, prefix = '' }: Props) {
   // Receipts lay their slips out side by side, like items tipped out of an evidence bag.
-  const slips = blocks.filter((b) => b.type === 'section' && b.variant === 'slip')
-  const rest = blocks.filter((b) => !(b.type === 'section' && b.variant === 'slip'))
+  const indexed = blocks.map((block, i) => ({ block, path: `${prefix}${i}` }))
+  const isSlip = (b: DocumentBlock) => b.type === 'section' && b.variant === 'slip'
+  const slips = indexed.filter((x) => isSlip(x.block))
+  const rest = indexed.filter((x) => !isSlip(x.block))
 
   return (
     <div className="space-y-4">
       {slips.length > 0 && (
         <div className="flex flex-wrap items-start justify-center gap-6 py-2">
-          {slips.map((b, i) => (
-            <Block key={`slip-${i}`} block={b} kind={kind} />
+          {slips.map((x) => (
+            <Block key={x.path} block={x.block} kind={kind} path={x.path} />
           ))}
         </div>
       )}
-      {rest.map((b, i) => (
-        <Block key={i} block={b} kind={kind} />
+      {rest.map((x) => (
+        <Block key={x.path} block={x.block} kind={kind} path={x.path} />
       ))}
     </div>
   )
 }
 
-function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
+function Block({ block, kind, path }: { block: DocumentBlock; kind: DocumentKind; path: string }) {
   switch (block.type) {
     case 'heading':
       return (
         <h3 className="mt-6 border-b border-ink/25 pb-1 text-[13px] font-bold tracking-[0.18em] uppercase">
-          <LeadText text={block.text} />
+          {plainText(block.text)}
         </h3>
       )
 
     case 'paragraph':
-      return (
-        <p className="leading-relaxed">
-          <LeadSentences text={block.text} />
-        </p>
-      )
+      return <PinParagraph path={path} text={block.text} className="leading-relaxed" />
 
     case 'fields':
       return (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[0.95em]">
-          {block.fields.map((f) => (
-            <div key={f.label} className="contents">
-              <dt className="text-[0.8em] tracking-widest text-ink-soft uppercase">{f.label}</dt>
-              <dd>
-                <LeadText text={f.value} excerpt={`${f.label}: ${f.value}`} />
-              </dd>
-            </div>
+          {block.fields.map((f, j) => (
+            <PinField key={j} path={`${path}:f${j}`} label={f.label} value={f.value} />
           ))}
         </dl>
       )
@@ -62,12 +57,12 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
       return (
         <div className="space-y-2.5">
           {block.lines.map((line, i) => (
-            <LeadLine key={i} speaker={line.speaker} text={line.text} className="grid grid-cols-[6.5rem_1fr] gap-3 leading-relaxed">
+            <PinLine key={i} path={`${path}:l${i}`} speaker={line.speaker} text={line.text} className="doc-block-line grid grid-cols-[6.5rem_1fr] gap-3 leading-relaxed">
               <span className="pt-px text-right text-[0.8em] font-bold tracking-wider uppercase text-ink-soft">
                 {line.speaker}:
               </span>
               <span>{plainText(line.text)}</span>
-            </LeadLine>
+            </PinLine>
           ))}
         </div>
       )
@@ -87,7 +82,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
             </thead>
             <tbody>
               {block.rows.map((row, r) => (
-                <LeadRow key={r} cells={row} className="border-b border-ink/10 align-top" cellClassName="px-2 py-1.5" />
+                <PinRow key={r} path={`${path}:r${r}`} cells={row} className="border-b border-ink/10 align-top" cellClassName="px-2 py-1.5" />
               ))}
             </tbody>
           </table>
@@ -109,9 +104,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
 
     case 'note':
       return (
-        <p className="-rotate-1 pl-6 font-hand text-[1.45rem] leading-tight text-blue-800/90">
-          <LeadSentences text={block.text} />
-        </p>
+        <PinParagraph path={path} text={block.text} className="-rotate-1 pl-6 font-hand text-[1.45rem] leading-tight text-blue-800/90" />
       )
 
     case 'signature':
@@ -134,14 +127,14 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
             <h4 className="mb-3 border-b border-dashed border-ink/40 pb-2 text-center text-[12px] font-bold tracking-widest uppercase">
               {block.title}
             </h4>
-            <DocumentBlocks blocks={block.blocks} kind={kind} />
+            <DocumentBlocks blocks={block.blocks} kind={kind} prefix={`${path}.`} />
           </section>
         )
       }
       return (
         <section className="rounded border border-ink/20 p-4">
           <h4 className="mb-2 text-sm font-bold tracking-widest uppercase">{block.title}</h4>
-          <DocumentBlocks blocks={block.blocks} kind={kind} />
+          <DocumentBlocks blocks={block.blocks} kind={kind} prefix={`${path}.`} />
         </section>
       )
   }

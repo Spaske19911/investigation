@@ -8,10 +8,10 @@ import { Modal } from '../shared/Modal'
 const HOW_TO = [
   {
     icon: MousePointerClick,
-    text: 'Read the documents on the desk. Sentences, dialogue lines and table rows that hold a lead can be clicked: pin them as cards. The rest is background.',
+    text: 'Read the documents on the desk. Nothing is marked: click any paragraph, dialogue line or table row to pin it as a card. Deciding what matters is your job.',
   },
   { icon: Move, text: 'Drag cards around the board. Drag the background to pan; scroll or pinch to zoom.' },
-  { icon: Spline, text: "Click a card's red pin, then another card, to tie them with red string. Click a string to cut it." },
+  { icon: Spline, text: "Click a card, then another card, to tie them with red string (click the first card again or press Esc to cancel). Click a string to cut it." },
   { icon: Mail, text: 'Tie the right two facts together and a sealed envelope will open with new evidence.' },
   { icon: Gavel, text: 'When you have a theory, press Solve Case and fill in the closing report.' },
 ]

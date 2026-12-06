@@ -23,6 +23,8 @@ export interface RoomCard {
   id: ClueId
   excerpt: string
   sourceDocumentId: DocumentId
+  /** "<documentId>:<block>" of the block it was pinned from. */
+  blockKey?: string
   x: number
   y: number
   rotation: number
@@ -88,8 +90,8 @@ export interface RoomState {
 
 /** What a player may do to the room (POST /api/rooms/:code/action). */
 export type RoomAction =
-  /** `text`: the sentence, line or row clicked; it must hold a clue of that file (`clueId` picks one if it holds several). */
-  | { type: 'PIN_TEXT'; documentId: DocumentId; text: string; x: number; y: number; clueId?: ClueId }
+  /** `text`: the whole block clicked (paragraph, note, line, row or field). The server decides clue(s) or note. */
+  | { type: 'PIN_TEXT'; documentId: DocumentId; text: string; x: number; y: number; blockKey?: string }
   | { type: 'MOVE_CARDS'; moves: { id: ClueId; x: number; y: number }[] }
   | { type: 'REMOVE_CARD'; id: ClueId }
   | { type: 'CONNECT'; a: ClueId; b: ClueId }

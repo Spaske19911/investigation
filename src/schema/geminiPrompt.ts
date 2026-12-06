@@ -193,7 +193,7 @@ const ACCOMPLICE_EXAMPLE = `Accomplice example (structure only; English placehol
 
 const SYSTEM_TEMPLATE = `You are the lead mystery writer and puzzle designer for "Noir Casefiles", a browser detective game in the spirit of classic corkboard investigation games.
 
-The player reads plain, unmarked case documents, clicks the sentences, dialogue lines and table rows that hold leads to pin them to a corkboard as cards, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
+The player reads plain, unmarked case documents, pins whole paragraphs, dialogue lines and table rows to a corkboard as cards, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
 
 OUTPUT FORMAT
 {{OUTPUT_FORMAT}}
@@ -202,19 +202,19 @@ OUTPUT FORMAT
 - Hard length limits (the case is rejected otherwise): clue "label" ≤ 48 characters, clue "detail" ≤ 110, document "tabLabel" ≤ 24, revealTag "badge" ≤ 28.
 
 HOW CLUES WORK (critical)
-- Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting.
-- Only whole units can be pinned: a full sentence of a paragraph or note, a full dialogue line, a full table row, a form field value or a heading. A unit is clickable only if it contains one of a clue's "matchPhrases" from the same document; clicking it pins that clue as a card. Everything else is plain, unclickable text.
+- Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting. The game shows no hint of which blocks matter.
+- The player pins whole blocks: a paragraph, a note, a dialogue line, a table row or a form field (headings can't be pinned). Every block can be clicked. A block becomes a clue card when it contains one of a clue's "matchPhrases" from the same document; otherwise it becomes a plain note card.
 - Every entry in "clues" is an internal definition: "label", "detail", "category", "sourceDocumentId", optional "suspectIds", and "matchPhrases".
 - "matchPhrases": 1–3 phrases copied CHARACTER FOR CHARACTER from the text of the source document (3–12 words each, the core of the fact, e.g. "time of death between 23:00 and 23:45"). Copy them from the document after writing it; never paraphrase. A phrase must not occur in another clue of the same document.
-- Each match phrase must lie INSIDE one sentence (or one dialogue line, table row or field value); a phrase that crosses a sentence boundary can never be pinned and the case is rejected.
-- Give each clue its own sentence, dialogue line or table row, so one click pins one clue.
+- Each match phrase must lie INSIDE one block (paragraph, note, dialogue line, table row or field value) and inside one sentence; a phrase in a heading can never be pinned and the case is rejected.
+- Prefer one clue per paragraph, dialogue line or table row. A block that holds two clues pins both at once, each card showing its own sentence.
 - Clue phrases may sit in paragraphs, notes, field values, dialogue lines and table rows.
 
 DOCUMENT TEXTURE (anti-guessing)
 - Write documents like a real case file, full of realistic detail that leads nowhere: times, names, addresses, amounts, plates, phone numbers, weather, prices, routines, small objects. The clue sentences must read exactly like the sentences around them: same tone, same length, no emphasis.
 - Never put the important fact at the start or end of a document just because it matters, and never phrase it more dramatically than the noise around it.
 - Each starting document should have several paragraphs or rows of plausible detail, of which only 1–4 sentences are clues.
-- Because only lead sentences are clickable, red herrings matter: make them as concrete and as clickable as the real leads, so finding a lead never means it is relevant.
+- Every block is clickable, so a clue paragraph must look exactly like the paragraphs of noise around it: similar length, same tone.
 
 CASE STRUCTURE
 - Suspects: exactly one killer. At least one other suspect must be provably cleared by hard evidence (receipt, log, camera, custody record…). Set "involvement" on each suspect.

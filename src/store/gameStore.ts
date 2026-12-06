@@ -28,7 +28,9 @@ import { codeMatches } from '../engine/passcode'
 import { arrangeInGrid, findFreeSpot, fitViewport, rotationFor, visibleCenter } from '../engine/layout'
 import { envelopesUnlockedBy, findNewlyTriggeredRules, pairKey } from '../engine/rules'
 import { cardFace } from '../engine/scenario'
+import { blockPins } from '../engine/richText'
 import type {
+  BoardCard,
   BoardFilter,
   CaseProgress,
   DeskSelection,
@@ -83,6 +85,7 @@ export function roomProgress(state: RoomState, local: CaseProgress, skew: number
     cards[c.id] = {
       clueId: c.id,
       excerpt: c.excerpt,
+      blockKey: c.blockKey,
       sourceDocumentId: c.sourceDocumentId,
       x: moved?.x ?? c.x,
       y: moved?.y ?? c.y,
@@ -242,10 +245,11 @@ export interface GameState {
    * use it); otherwise it is a plain note card.
    */
   /**
-   * Pins a lead: `excerpt` is the whole sentence, dialogue line or table row
-   * clicked, and `clueId` the clue it holds. One card per clue.
+   * Pins a whole block (paragraph, note, dialogue line, table row or field):
+   * one card per clue it holds, or a note card. `blockKey` ("<documentId>:<block>")
+   * marks the block as pinned, so it can't be pinned twice.
    */
-  pinLead: (documentId: DocumentId, clueId: ClueId, excerpt: string) => ExtractResult
+  pinBlock: (documentId: DocumentId, blockKey: string, text: string) => ExtractResult
   removeCard: (id: ClueId) => void
   moveCard: (id: ClueId, x: number, y: number) => void
   bringToFront: (id: ClueId) => void
@@ -288,6 +292,7 @@ export interface GameState {
 
 /** Longest text a single card keeps. */
 const MAX_EXCERPT = 280
+const clipExcerpt = (text: string) => (text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT - 1).trimEnd()}…` : text)
 
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
@@ -556,31 +561,44 @@ export const useGameStore = create<GameState>()(
 
         /* ---------------- clues & board ---------------- */
 
-        pinLead: (documentId, clueId, raw) => {
-          const clue = scenario().clues.find((c) => c.id === clueId && c.sourceDocumentId === documentId)
+        pinBlock: (documentId, blockKey, raw) => {
           const text = raw.replace(/\s+/g, ' ').trim()
-          if (!clue || !text) return 'unknown'
-          const excerpt = text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT - 1).trimEnd()}…` : text
+          if (!text) return 'unknown'
           const p = progress()
-          const already = p.cards[clueId]
-          if (already) {
-            get().pushToast({ tone: 'warning', title: 'Already on the board', message: cardFace(scenario(), already).text })
-            return 'duplicate'
-          }
           const existing = Object.values(p.cards)
+          const duplicate = (card?: BoardCard) => {
+            get().pushToast({ tone: 'warning', title: 'Already on the board', message: card ? cardFace(scenario(), card).text : undefined })
+            return 'duplicate' as const
+          }
+          const sameBlock = existing.find((c) => c.blockKey === blockKey)
+          if (sameBlock) return duplicate(sameBlock)
           const spot = findFreeSpot(existing, visibleCenter(get().boardSize, p.viewport))
+          // Same message for clues and notes: the board must not reveal which pins matter.
+          const pinnedToast = () => get().pushToast({ tone: 'clue', title: 'Pinned to the board', message: text.length > 90 ? `${text.slice(0, 89)}…` : text })
           if (inRoom()) {
-            // The server checks the text holds the clue and keeps one card per clue for the whole team.
-            void send({ type: 'PIN_TEXT', documentId, text: excerpt, clueId, ...spot }).then((result) => {
-              if (result?.ok && result.outcome === 'duplicate') get().pushToast({ tone: 'warning', title: 'Already on the board', message: clue.label })
+            // The server decides clue(s) or note: this device has no clue list in a room.
+            void send({ type: 'PIN_TEXT', documentId, text, blockKey, ...spot }).then((result) => {
+              if (result?.ok && result.outcome === 'duplicate') duplicate(result.cardId ? progress().cards[result.cardId] : undefined)
               else if (result && !result.ok) get().pushToast({ tone: 'warning', title: result.error })
             })
+            // The "pinned" toast comes with the room's pin event.
             return 'added'
           }
-          const z = existing.reduce((m, c) => Math.max(m, c.z), 0) + 1
-          const card = { clueId, excerpt, sourceDocumentId: documentId, ...spot, rotation: rotationFor(clueId), z }
-          patch((cur) => ({ cards: { ...cur.cards, [clueId]: card }, extractionOrder: [...cur.extractionOrder, clueId] }))
-          get().pushToast({ tone: 'clue', title: 'Pinned to the board', message: clue.label })
+          const pins = blockPins(scenario().clues, documentId, text).map((x) => ({ ...x, excerpt: clipExcerpt(x.excerpt) }))
+          const fresh = pins.filter((x) => !p.cards[x.clueId])
+          if (pins.length > 0 && fresh.length === 0) return duplicate(p.cards[pins[0].clueId])
+          const list = fresh.length ? fresh : [{ clueId: `note_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, excerpt: clipExcerpt(text) }]
+          const placed: BoardCard[] = [...existing]
+          let z = existing.reduce((m, c) => Math.max(m, c.z), 0)
+          const added: Record<ClueId, BoardCard> = {}
+          for (const x of list) {
+            const at = added[list[0].clueId] ? findFreeSpot(placed, visibleCenter(get().boardSize, p.viewport)) : spot
+            const card: BoardCard = { clueId: x.clueId, excerpt: x.excerpt, sourceDocumentId: documentId, blockKey, ...at, rotation: rotationFor(x.clueId), z: ++z }
+            added[x.clueId] = card
+            placed.push(card)
+          }
+          patch((cur) => ({ cards: { ...cur.cards, ...added }, extractionOrder: [...cur.extractionOrder, ...list.map((x) => x.clueId)] }))
+          pinnedToast()
           return 'added'
         },
 

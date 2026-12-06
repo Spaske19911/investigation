@@ -66,7 +66,7 @@ export const ClueCard = memo(function ClueCard({
   }
 
 
-  /** Pin or card clicked while a string is being pulled. */
+  /** Pin or card clicked while a string is being pulled: tie it here, or cancel on the same card. */
   const handleConnectClick = () => {
     const from = useGameStore.getState().pendingConnectionFrom
     if (!from) return false
@@ -94,7 +94,8 @@ export const ClueCard = memo(function ClueCard({
     }
     const dx = e.clientX - d.startX
     const dy = e.clientY - d.startY
-    if (!d.moved && Math.hypot(dx, dy) < 4) return
+    // Under 5 px is a click (select for a string), not a drag.
+    if (!d.moved && Math.hypot(dx, dy) < 5) return
     if (!d.moved) {
       d.moved = true
       setDragging(true)
@@ -108,7 +109,8 @@ export const ClueCard = memo(function ClueCard({
     if (!d || d.pointerId !== e.pointerId) return
     drag.current = null
     setDragging(false)
-    if (!d.moved) handleConnectClick()
+    // A click (no drag): first card starts a red string, a second card ties it, the same card again cancels.
+    if (!d.moved && !handleConnectClick()) startConnection(card.clueId)
   }
 
   return (
@@ -151,7 +153,7 @@ export const ClueCard = memo(function ClueCard({
             dragging ? 'shadow-[0_30px_50px_-10px_rgb(0_0_0/0.85)]' : ''
           } ${
             isConnectSource
-              ? 'ring-2 ring-red-500'
+              ? 'link-source'
               : highlighted
                 ? 'ring-2 ring-amber-400'
                 : connectMode
