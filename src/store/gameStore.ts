@@ -589,8 +589,8 @@ export const useGameStore = create<GameState>()(
             return 'added'
           }
           const pins = blockPins(scenario().clues, documentId, text).map((x) => ({ ...x, excerpt: clipExcerpt(x.excerpt) }))
+          // Clues already pinned from another block: this block still becomes its own plain card.
           const fresh = pins.filter((x) => !p.cards[x.clueId])
-          if (pins.length > 0 && fresh.length === 0) return duplicate(p.cards[pins[0].clueId])
           const list = fresh.length ? fresh : [{ clueId: `note_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, excerpt: clipExcerpt(text) }]
           const placed: BoardCard[] = [...existing]
           let z = existing.reduce((m, c) => Math.max(m, c.z), 0)
