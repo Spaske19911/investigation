@@ -203,12 +203,13 @@ OUTPUT FORMAT
 
 HOW CLUES WORK (critical)
 - Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting. The game shows no hint of which blocks matter.
-- The player pins whole blocks: a paragraph, a note, a dialogue line, a table row or a form field (headings can't be pinned). Every block can be clicked. A block becomes a clue card when it contains one of a clue's "matchPhrases" from the same document; otherwise it becomes a plain note card.
+- The player pins whole blocks: a paragraph, a note, a dialogue line, a table row or a form field (headings can't be pinned). EVERY block can be clicked and pinned, clue or not, and they all look the same. A block becomes a clue card when it contains one of a clue's "matchPhrases" from the same document; otherwise it becomes a plain note card. Only clue cards open envelopes and count for rules.
 - Every entry in "clues" is an internal definition: "label", "detail", "category", "sourceDocumentId", optional "suspectIds", and "matchPhrases".
 - "matchPhrases": 1–3 phrases copied CHARACTER FOR CHARACTER from the text of the source document (3–12 words each, the core of the fact, e.g. "time of death between 23:00 and 23:45"). Copy them from the document after writing it; never paraphrase. A phrase must not occur in another clue of the same document.
 - Each match phrase must lie INSIDE one block (paragraph, note, dialogue line, table row or field value) and inside one sentence; a phrase in a heading can never be pinned and the case is rejected.
 - Prefer one clue per paragraph, dialogue line or table row. A block that holds two clues pins both at once, each card showing its own sentence.
 - Clue phrases may sit in paragraphs, notes, field values, dialogue lines and table rows.
+- A clue goes on the board ONCE. Each block can be pinned once; a block whose clue is already on the board (pinned from another block) becomes a plain note card, and strings to a note never fire a rule. So put all "matchPhrases" of one clue in the SAME block. If one fact really spans two rows (e.g. two SMS messages), make two clues, one per row, and tie them together with a rule.
 
 DOCUMENT TEXTURE (anti-guessing)
 - Write documents like a real case file, full of realistic detail that leads nowhere: times, names, addresses, amounts, plates, phone numbers, weather, prices, routines, small objects. The clue sentences must read exactly like the sentences around them: same tone, same length, no emphasis.
