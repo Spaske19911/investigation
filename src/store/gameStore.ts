@@ -28,7 +28,6 @@ import { codeMatches } from '../engine/passcode'
 import { arrangeInGrid, findFreeSpot, fitViewport, rotationFor, visibleCenter } from '../engine/layout'
 import { envelopesUnlockedBy, findNewlyTriggeredRules, pairKey } from '../engine/rules'
 import { cardFace } from '../engine/scenario'
-import { foldText, matchingClues } from '../engine/richText'
 import type {
   BoardFilter,
   CaseProgress,
@@ -242,7 +241,11 @@ export interface GameState {
    * match phrases in that document the card is that clue (rules and the report
    * use it); otherwise it is a plain note card.
    */
-  pinText: (documentId: DocumentId, text: string) => ExtractResult
+  /**
+   * Pins a lead: `excerpt` is the whole sentence, dialogue line or table row
+   * clicked, and `clueId` the clue it holds. One card per clue.
+   */
+  pinLead: (documentId: DocumentId, clueId: ClueId, excerpt: string) => ExtractResult
   removeCard: (id: ClueId) => void
   moveCard: (id: ClueId, x: number, y: number) => void
   bringToFront: (id: ClueId) => void
@@ -553,41 +556,31 @@ export const useGameStore = create<GameState>()(
 
         /* ---------------- clues & board ---------------- */
 
-        pinText: (documentId, raw) => {
+        pinLead: (documentId, clueId, raw) => {
+          const clue = scenario().clues.find((c) => c.id === clueId && c.sourceDocumentId === documentId)
           const text = raw.replace(/\s+/g, ' ').trim()
-          if (!text) return 'unknown'
+          if (!clue || !text) return 'unknown'
           const excerpt = text.length > MAX_EXCERPT ? `${text.slice(0, MAX_EXCERPT - 1).trimEnd()}…` : text
           const p = progress()
+          const already = p.cards[clueId]
+          if (already) {
+            get().pushToast({ tone: 'warning', title: 'Already on the board', message: cardFace(scenario(), already).text })
+            return 'duplicate'
+          }
+          const existing = Object.values(p.cards)
+          const spot = findFreeSpot(existing, visibleCenter(get().boardSize, p.viewport))
           if (inRoom()) {
-            // The server decides clue or note (this device doesn't have the clue list).
-            const spot = findFreeSpot(Object.values(p.cards), visibleCenter(get().boardSize, p.viewport))
-            void send({ type: 'PIN_TEXT', documentId, text, ...spot }).then((result) => {
-              if (result?.ok && result.outcome === 'duplicate') {
-                const card = result.cardId ? progress().cards[result.cardId] : undefined
-                get().pushToast({ tone: 'warning', title: 'Already on the board', message: card ? cardFace(scenario(), card).text : undefined })
-              }
+            // The server checks the text holds the clue and keeps one card per clue for the whole team.
+            void send({ type: 'PIN_TEXT', documentId, text: excerpt, clueId, ...spot }).then((result) => {
+              if (result?.ok && result.outcome === 'duplicate') get().pushToast({ tone: 'warning', title: 'Already on the board', message: clue.label })
+              else if (result && !result.ok) get().pushToast({ tone: 'warning', title: result.error })
             })
             return 'added'
           }
-          const matches = matchingClues(scenario().clues, documentId, text)
-          let id = matches.find((c) => !p.cards[c]) ?? matches[0]
-          const duplicate = id
-            ? p.cards[id]
-            : Object.values(p.cards).find(
-                (c) => c.sourceDocumentId === documentId && c.excerpt && foldText(c.excerpt) === foldText(excerpt),
-              )
-          if (duplicate) {
-            get().pushToast({ tone: 'warning', title: 'Already on the board', message: cardFace(scenario(), duplicate).text })
-            return 'duplicate'
-          }
-          id ??= `note_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-          const existing = Object.values(p.cards)
-          const spot = findFreeSpot(existing, visibleCenter(get().boardSize, p.viewport))
           const z = existing.reduce((m, c) => Math.max(m, c.z), 0) + 1
-          const card = { clueId: id, excerpt, sourceDocumentId: documentId, ...spot, rotation: rotationFor(id), z }
-          patch((cur) => ({ cards: { ...cur.cards, [id]: card }, extractionOrder: [...cur.extractionOrder, id] }))
-          // Same message for clues and notes: the board must not reveal which pins matter.
-          get().pushToast({ tone: 'clue', title: 'Pinned to the board', message: excerpt.length > 90 ? `${excerpt.slice(0, 89)}…` : excerpt })
+          const card = { clueId, excerpt, sourceDocumentId: documentId, ...spot, rotation: rotationFor(clueId), z }
+          patch((cur) => ({ cards: { ...cur.cards, [clueId]: card }, extractionOrder: [...cur.extractionOrder, clueId] }))
+          get().pushToast({ tone: 'clue', title: 'Pinned to the board', message: clue.label })
           return 'added'
         },
 

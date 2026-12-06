@@ -169,7 +169,7 @@ body {
 /* Pinnable document text: looks like plain paper until hovered        */
 /* ------------------------------------------------------------------ */
 
-.doc-pin {
+.doc-lead {
   position: relative;
   cursor: pointer;
   border-radius: 2px;
@@ -177,12 +177,26 @@ body {
   box-decoration-break: clone;
   transition: background-color 120ms;
 }
+.doc-lead-block { padding: 1px 4px; margin: -1px -4px; }
 @media (hover: hover) {
-  .doc-pin:hover { background-color: rgb(255 205 70 / 0.38); }
+  .doc-lead:hover,
+  .doc-lead-row:hover > td { background-color: rgb(255 205 70 / 0.38); }
+  .doc-lead:hover { text-decoration: underline rgb(160 30 30 / 0.45); text-underline-offset: 3px; }
+  .doc-lead-row:hover { background-color: transparent; }
 }
-.doc-pin:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
-/* What the player pinned themselves (never which sentences matter). */
-.doc-pin[data-pinned] { text-decoration: underline dotted rgb(160 30 30 / 0.55); text-underline-offset: 3px; }
+.doc-lead:focus-visible { outline: 2px solid var(--color-pin); outline-offset: 2px; }
+/* A lead already on the board: muted, with a check. */
+.doc-lead[data-pinned] { background-color: rgb(120 110 90 / 0.12); }
+.doc-lead-row[data-pinned] { background-color: transparent; }
+.doc-lead-row[data-pinned] > td { background-color: rgb(120 110 90 / 0.12); }
+.lead-check {
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.25em;
+  vertical-align: -0.05em;
+  color: rgb(21 128 61 / 0.85);
+}
 .clue-fly {
   position: absolute;
   left: 50%;

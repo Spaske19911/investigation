@@ -126,7 +126,7 @@ Saving to the project only works on the local dev server (`scripts/vite-plugin-c
 
 Authoring conventions:
 
-- **Plain documents, matched clues**: documents are plain text with no markup, and the player sees nothing highlighted. Each clue lists `matchPhrases`: 1–3 phrases copied exactly from the text of its `sourceDocumentId`. The player pins any sentence (click) or any selection (**Add to board**). A pin from that document that contains a phrase, or covers at least 60% of it, becomes that clue's card (ignoring case, accents and punctuation); anything else becomes a `note_…` card. Rules and the report use only clue cards. On the board, every card looks the same and shows the player's own text.
+- **Leads only**: documents are plain text with no markup. Each clue lists `matchPhrases`: 1–3 phrases copied exactly from the text of its `sourceDocumentId`. Only a whole unit that contains a phrase (or at least 60% of it, ignoring case, accents and punctuation) can be clicked: a sentence of a paragraph or note, a dialogue line, a table row, a form field or a heading. Clicking it pins that clue, with the whole unit as the card's text (a row reads `22:45 · SMS · IN · …`). Everything else is plain text; there is no free text selection and no note cards. One card per clue: a pinned lead shows muted with a check, and clicking it again only says it is already on the board. The validator rejects a case whose clue phrase sits in no single unit (for example, one that crosses a sentence break).
   - Older cases with inline `[[clueId|phrase]]` markup are converted when loaded: the markup is removed and each phrase is added to that clue's `matchPhrases`.
   - The validator warns when two clues share one sentence (one click pins one clue).
 - **Sealed documents**: set `envelopeId`. The document unlocks when a rule with `effects.unlockEnvelopeIds` fires, and that rule must use clues found before the envelope opens.
@@ -164,6 +164,17 @@ All marathon rules, plus: 12–14 documents, 35–45 clues, 6–7 suspects, four
 
 - **Generating one**: **Epic (60–90 min)** is the default in **Case library → Write with AI**. Or use `schema/gemini-prompt-epic.md` / `schema/claude-prompt-epic.md`, or run `npm run case:generate -- --epic --language "Serbian (Latin script)"`.
 - The reply is close to the model's output limit (65,536 tokens). If it comes back cut off, ask the model to "continue exactly where you stopped", or generate again.
+
+### Co-op cases
+
+Any case can be played in a co-op room, but a case written for co-op makes the team talk. The co-op prompt adds these rules to the case length you pick:
+
+- Every document gets a `"role"`, and every role holds starting documents and 20–30% of the clues.
+- Envelopes open only on strings between two players' files: Field Detective ↔ Interrogator, Field Detective ↔ Analyst, or Interrogator ↔ Medical Examiner. These pairs stay split with 2, 3 or 4 players.
+- Code locks are worked out from two roles' files, and the motive and the key evidence sit with different roles.
+- Shared identifiers (phone numbers, plates, accounts) are repeated exactly across roles, so players can match them in chat.
+
+The case still plays solo. To generate one, tick **Co-op** in **Case library → Write with AI** (works with any length), use `schema/gemini-prompt-coop.md` / `schema/claude-prompt-coop.md` (marathon length), or run `npm run case:generate -- --marathon --coop`.
 
 ### Difficulty scale (1–10)
 
@@ -243,8 +254,10 @@ account. Solo play is unchanged.
   a lock and "Held by: name (role)".
 - **Shared board.** Pins, card moves, strings, unlocked envelopes, hints and the
   closing report are the same for everyone. The board updates about once a second
-  and shows a toast when a teammate pins or ties something. Rules and code locks
-  are checked on the server.
+  and shows a toast when a teammate pins or ties something. Rules, code locks and
+  pins are checked on the server: a pin must hold a clue of a file the player holds.
+  Each player's copy of the case includes the clues of their own open files (so
+  their desk knows the leads), never marked as red herrings.
 - **Chat.** The speech-bubble button in the bottom-left corner opens the room's
   chat, in the lobby and during the case. A teammate's message shows a toast and
   an unread count while the chat is closed. Enter sends; Shift+Enter starts a
@@ -264,9 +277,9 @@ account. Solo play is unchanged.
 
 ## Controls
 
-- Click any sentence, table cell or form value in a document to pin it. Or select
-  any words and press **Add to board**. Pinning the same thing twice won't create
-  a duplicate.
+- Click a lead in a document to pin it: a sentence, dialogue line, table row or
+  form field that holds a clue lights up under the pointer. Other text can't be
+  pinned, and a lead already on the board is marked with a check.
 - Drag a card to move it. Drag the background to pan. Use the scroll wheel or a
   pinch to zoom; a two-finger trackpad scroll pans.
 - Click a card's red pin, then another card, to tie a string. Press `Esc` to

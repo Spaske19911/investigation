@@ -8,7 +8,7 @@ import { Modal } from '../shared/Modal'
 const HOW_TO = [
   {
     icon: MousePointerClick,
-    text: 'Read the documents on the desk. Nothing is marked: click any sentence, or select any words and press Add to board, to pin them as cards.',
+    text: 'Read the documents on the desk. Sentences, dialogue lines and table rows that hold a lead can be clicked: pin them as cards. The rest is background.',
   },
   { icon: Move, text: 'Drag cards around the board. Drag the background to pan; scroll or pinch to zoom.' },
   { icon: Spline, text: "Click a card's red pin, then another card, to tie them with red string. Click a string to cut it." },

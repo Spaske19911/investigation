@@ -1,5 +1,6 @@
+import { plainText } from '../../engine/richText'
 import type { DocumentBlock, DocumentKind } from '../../types/scenario'
-import { PinnableText } from './PinnableText'
+import { LeadLine, LeadRow, LeadSentences, LeadText } from './Leads'
 
 interface Props {
   blocks: DocumentBlock[]
@@ -32,14 +33,14 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
     case 'heading':
       return (
         <h3 className="mt-6 border-b border-ink/25 pb-1 text-[13px] font-bold tracking-[0.18em] uppercase">
-          <PinnableText text={block.text} whole />
+          <LeadText text={block.text} />
         </h3>
       )
 
     case 'paragraph':
       return (
         <p className="leading-relaxed">
-          <PinnableText text={block.text} />
+          <LeadSentences text={block.text} />
         </p>
       )
 
@@ -50,7 +51,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
             <div key={f.label} className="contents">
               <dt className="text-[0.8em] tracking-widest text-ink-soft uppercase">{f.label}</dt>
               <dd>
-                <PinnableText text={f.value} whole />
+                <LeadText text={f.value} excerpt={`${f.label}: ${f.value}`} />
               </dd>
             </div>
           ))}
@@ -61,14 +62,12 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
       return (
         <div className="space-y-2.5">
           {block.lines.map((line, i) => (
-            <div key={i} className="grid grid-cols-[6.5rem_1fr] gap-3 leading-relaxed">
+            <LeadLine key={i} speaker={line.speaker} text={line.text} className="grid grid-cols-[6.5rem_1fr] gap-3 leading-relaxed">
               <span className="pt-px text-right text-[0.8em] font-bold tracking-wider uppercase text-ink-soft">
                 {line.speaker}:
               </span>
-              <span>
-                <PinnableText text={line.text} />
-              </span>
-            </div>
+              <span>{plainText(line.text)}</span>
+            </LeadLine>
           ))}
         </div>
       )
@@ -88,13 +87,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
             </thead>
             <tbody>
               {block.rows.map((row, r) => (
-                <tr key={r} className="border-b border-ink/10 align-top">
-                  {row.map((cell, c) => (
-                    <td key={c} className="px-2 py-1.5">
-                      <PinnableText text={cell} whole />
-                    </td>
-                  ))}
-                </tr>
+                <LeadRow key={r} cells={row} className="border-b border-ink/10 align-top" cellClassName="px-2 py-1.5" />
               ))}
             </tbody>
           </table>
@@ -117,7 +110,7 @@ function Block({ block, kind }: { block: DocumentBlock; kind: DocumentKind }) {
     case 'note':
       return (
         <p className="-rotate-1 pl-6 font-hand text-[1.45rem] leading-tight text-blue-800/90">
-          <PinnableText text={block.text} />
+          <LeadSentences text={block.text} />
         </p>
       )
 

@@ -6,6 +6,7 @@
  *   *-accomplice.md       Same, for killer + accomplice cases
  *   *-marathon.md         30–45 minute cases (chained acts, passcodes, red herrings)
  *   *-epic.md             60–90 minute cases (4 sealed acts, 2 code locks)
+ *   *-coop.md             Co-op cases for 2–4 players (marathon length, files split by role)
  *
  *   npm run case:schema -- [--theme "…"] [--language "Serbian (Latin script)"]
  */
@@ -27,10 +28,11 @@ for (const target of ['gemini', 'claude'] as const) {
     { suffix: '-accomplice', accomplice: true, length: 'standard' },
     { suffix: '-marathon', accomplice: true, length: 'marathon' },
     { suffix: '-epic', accomplice: true, length: 'epic' },
+    { suffix: '-coop', accomplice: true, length: 'marathon', coop: true },
   ] as const
   for (const v of variants) {
     const name = `${target}-prompt${v.suffix}.md`
-    const prompt = buildCopyPastePrompt({ theme: values.theme, language: values.language, target, accomplice: v.accomplice, length: v.length })
+    const prompt = buildCopyPastePrompt({ theme: values.theme, language: values.language, target, accomplice: v.accomplice, length: v.length, coop: 'coop' in v && v.coop })
     writeFileSync(resolve(dir, name), prompt + '\n')
     written.push(name)
   }

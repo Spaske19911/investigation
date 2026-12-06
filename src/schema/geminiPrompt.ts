@@ -34,6 +34,12 @@ export interface CasePromptOptions {
    * 35–45 clues, four sealed acts with two code locks. Implies `accomplice`.
    */
   length?: 'standard' | 'marathon' | 'epic'
+  /**
+   * Design for co-op rooms (2–4 players, each reading only their role's files):
+   * every document gets a "role" and every key deduction needs clues from two
+   * players. Combines with any length; the case still plays solo.
+   */
+  coop?: boolean
 }
 
 /** Output instructions per target. The API path uses JSON mode, so it gets the strict version. */
@@ -127,6 +133,37 @@ Closing report: "deduction.maxAttempts": 3.
 
 Output budget: this is the largest case the game supports. Write compact JSON on one line and keep the prose tight (no repeated paragraphs), but never drop documents, clues or acts to save space.`
 
+const COOP_SECTION = `
+CO-OP DESIGN (asymmetric: 2–4 players, each reads ONLY the documents of their own role)
+The case is played by a team. Each player sees only their role's documents; everything else shows as "Held by: <teammate>". The corkboard, the strings, opened envelopes and the closing report are shared, and the team talks in a chat. Design the case so that NO player can solve it alone and every player holds something the others need.
+
+Roles (set "role" on EVERY document, including sealed ones):
+- "field-detective": police and scene reports, scene inventories, patrol logs, CCTV stills.
+- "interrogator": interview transcripts, witness and suspect statements.
+- "tech-analyst": phone and cell-tower logs, bank statements, receipts, access-card, GPS and e-mail logs, timetables.
+- "forensic-med": forensic and autopsy reports, lab results, letters, diaries and personal papers.
+With fewer players the roles merge: 2 players = (field-detective + forensic-med) and (interrogator + tech-analyst); 3 players = field-detective, interrogator, and (tech-analyst + forensic-med).
+
+Balance:
+- Every role holds at least one STARTING document, and each role holds 20–30% of all clues (red herrings included). No role is a spectator.
+- Sealed documents are also spread: an envelope's contents go mostly to roles OTHER than the ones whose clues opened it, so new reading passes to someone else after each act.
+
+Cross-role pairs (the core of co-op). Two clues are a CROSS-ROLE pair only when their documents belong to one of these role pairs, which stay split for 2, 3 and 4 players:
+  field-detective ↔ interrogator, field-detective ↔ tech-analyst, interrogator ↔ forensic-med.
+- Every rule that unlocks an envelope uses ONLY cross-role pairs.
+- Every three-step deduction chain spans at least two roles, with at least one cross-role pair.
+- A statement and the hard fact that breaks it are held by different roles: a lie told in an interrogator's transcript is broken by a field-detective or tech-analyst document, and so on. Same for raw-data detective notes: put the travel time or timetable in a different role's document than the alibi it tests.
+- Every code lock's "sources" come from two different roles that form a cross-role pair (e.g. a date in a forensic-med letter + a rule of thumb in an interrogator's transcript), so the code can only be worked out by talking.
+- Closing report: the "motive" clue and the "evidence" clue belong to different roles. The killer is exposed by a cross-role contradiction.
+
+Writing for players who can't see each other's files:
+- Each document must make sense on its own and contain enough names, times, places and numbers to be described aloud in chat ("my log has a call at 22:14 from 064-555-0192").
+- Repeat shared hard identifiers (a phone number, a plate, an account, a room number) EXACTLY in the documents of different roles, so players can match them by reading them to each other.
+- The "briefing" and the suspect list are seen by everyone: keep them free of clues and phrase the briefing for a team ("Your squad has four case files…").
+- Red herrings are spread across roles, so every player has a lead that looks strong to them.
+
+The case must still be solvable by one player who reads everything (solo mode).`
+
 const DEDUCTION_SOLO = `- Deduction: exactly 4 questions, in this order: "killer" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). The template uses each {{id}} once and reads as a short closing statement.`
 
 const DEDUCTION_ACCOMPLICE = `- Deduction: exactly 5 questions, in this order: "killer" (source suspect), "accomplice" (source suspect), "motive" (source clue), "evidence" (source clue: the single clue that breaks the killer's alibi), "cleared" (source suspect). killer, accomplice and cleared must have three different correct suspects. The template uses each {{id}} once. Because the player may put any suspect in any blank, word the template so it stays grammatical for any name and gender, e.g. "Killer: {{killer}}. Accomplice who opened the way: {{accomplice}}."`
@@ -156,7 +193,7 @@ const ACCOMPLICE_EXAMPLE = `Accomplice example (structure only; English placehol
 
 const SYSTEM_TEMPLATE = `You are the lead mystery writer and puzzle designer for "Noir Casefiles", a browser detective game in the spirit of classic corkboard investigation games.
 
-The player reads plain, unmarked case documents, pins any sentence or selected words to a corkboard as cards, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
+The player reads plain, unmarked case documents, clicks the sentences, dialogue lines and table rows that hold leads to pin them to a corkboard as cards, ties two clue cards together with red string, and finally fills in a closing report. You write ONE complete case as a single JSON object that matches the provided JSON Schema exactly.
 
 OUTPUT FORMAT
 {{OUTPUT_FORMAT}}
@@ -165,17 +202,19 @@ OUTPUT FORMAT
 - Hard length limits (the case is rejected otherwise): clue "label" ≤ 48 characters, clue "detail" ≤ 110, document "tabLabel" ≤ 24, revealTag "badge" ≤ 28.
 
 HOW CLUES WORK (critical)
-- Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting. The game shows no hint of which sentences matter.
-- The player can pin ANY sentence (a click) or any selected words to the board. Most pins become plain note cards; a pin becomes a clue card when it matches one of that clue's "matchPhrases" in its source document.
+- Documents are PLAIN TEXT, exactly as the player reads them. Never use markup of any kind: no [[…]], no brackets, no asterisks, no highlighting.
+- Only whole units can be pinned: a full sentence of a paragraph or note, a full dialogue line, a full table row, a form field value or a heading. A unit is clickable only if it contains one of a clue's "matchPhrases" from the same document; clicking it pins that clue as a card. Everything else is plain, unclickable text.
 - Every entry in "clues" is an internal definition: "label", "detail", "category", "sourceDocumentId", optional "suspectIds", and "matchPhrases".
 - "matchPhrases": 1–3 phrases copied CHARACTER FOR CHARACTER from the text of the source document (3–12 words each, the core of the fact, e.g. "time of death between 23:00 and 23:45"). Copy them from the document after writing it; never paraphrase. A phrase must not occur in another clue of the same document.
-- Put each clue's key phrase in its own sentence (or its own table cell / dialogue line), so one click pins one clue.
-- Clue phrases may sit in paragraphs, notes, field values, dialogue lines and table cells.
+- Each match phrase must lie INSIDE one sentence (or one dialogue line, table row or field value); a phrase that crosses a sentence boundary can never be pinned and the case is rejected.
+- Give each clue its own sentence, dialogue line or table row, so one click pins one clue.
+- Clue phrases may sit in paragraphs, notes, field values, dialogue lines and table rows.
 
 DOCUMENT TEXTURE (anti-guessing)
 - Write documents like a real case file, full of realistic detail that leads nowhere: times, names, addresses, amounts, plates, phone numbers, weather, prices, routines, small objects. The clue sentences must read exactly like the sentences around them: same tone, same length, no emphasis.
 - Never put the important fact at the start or end of a document just because it matters, and never phrase it more dramatically than the noise around it.
 - Each starting document should have several paragraphs or rows of plausible detail, of which only 1–4 sentences are clues.
+- Because only lead sentences are clickable, red herrings matter: make them as concrete and as clickable as the real leads, so finding a lead never means it is relevant.
 
 CASE STRUCTURE
 - Suspects: exactly one killer. At least one other suspect must be provably cleared by hard evidence (receipt, log, camera, custody record…). Set "involvement" on each suspect.
@@ -183,7 +222,7 @@ CASE STRUCTURE
 {{ENVELOPES}}
 - Add "insight" rules with effects {} that reward confirming an alibi or a timeline.
 {{DEDUCTION}}
-{{ACCOMPLICE}}{{MARATHON}}
+{{ACCOMPLICE}}{{MARATHON}}{{COOP}}
 FAIR PLAY
 - Everything needed to solve is in the documents. Times, places and travel distances must be consistent; state travel times somewhere, e.g. in a detective's note.
 - The killer's alibi must be broken by a concrete, checkable fact (timestamp, camera, receipt, log), not by intuition.
@@ -210,10 +249,11 @@ function systemInstruction(format: string, options: CasePromptOptions): string {
     MARATHON: marathon ? MARATHON_SECTION + '\n' + (isEpic(options) ? EPIC_SECTION + '\n' : '') : '',
     ENVELOPES: marathon ? ENVELOPES_MARATHON : ENVELOPES_STANDARD,
     NOTES: marathon ? NOTES_MARATHON : NOTES_STANDARD,
+    COOP: options.coop ? COOP_SECTION + '\n' : '',
   }
   fill.ENVELOPES = fill.ENVELOPES.replace('{{ENVELOPE_TEXT}}', ENVELOPE_TEXT)
   return SYSTEM_TEMPLATE.replace(
-    /\{\{(OUTPUT_FORMAT|LANGUAGE|DEDUCTION|ACCOMPLICE|MARATHON|ENVELOPES|NOTES)\}\}/g,
+    /\{\{(OUTPUT_FORMAT|LANGUAGE|DEDUCTION|ACCOMPLICE|MARATHON|ENVELOPES|NOTES|COOP)\}\}/g,
     (_, key: string) => fill[key],
   )
 }
@@ -242,6 +282,9 @@ export function buildCasePrompt(options: CasePromptOptions = {}): string {
       ? `Length: MARATHON (30–45 minutes). Follow MARATHON STRUCTURE exactly: 8–10 documents, 24–32 clues (~40% red herrings), env-part2 → env-part3 → env-part4 (passcode), maxAttempts 3.`
       : `Difficulty: ${difficulty}. ${accomplice ? ACCOMPLICE_SIZE[difficulty] : DIFFICULTY[difficulty]}`,
     accomplice ? 'Structure: one killer + one accomplice, 5-question closing report.' : '',
+    options.coop
+      ? 'Mode: CO-OP for 2–4 players. Follow CO-OP DESIGN exactly: a "role" on every document, every role holds starting documents and 20–30% of the clues, envelopes open only on cross-role pairs, code-lock sources from two roles.'
+      : '',
     `Set the top-level field "difficulty": ${level.level} (scale 1–10; this is "${level.tierLabel}", about ${level.estimatedMinutes} of play). Size the case to match.`,
     language ? `Language of all player-facing text: ${language}.` : '',
     theme ? `Brief from the producer: ${theme}` : `Brief: your choice. Surprise me with an original setting and motive.`,

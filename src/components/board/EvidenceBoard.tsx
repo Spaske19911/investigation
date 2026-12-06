@@ -329,8 +329,8 @@ export function EvidenceBoard() {
             <Pin className="mx-auto size-10 text-pin/70" />
             <p className="mt-4 font-typewriter text-xl text-stone-300">The board is bare.</p>
             <p className="mt-2 text-sm leading-relaxed text-stone-500">
-              Click any sentence in the case documents, or select any text and press <em>Add to board</em>, to pin
-              it here. Then tap a card’s red pin and another card to tie them with string.
+              In the case documents, click a sentence, line or row that looks like a lead to pin it here. Then tap a
+              card’s red pin and another card to tie them with string.
             </p>
           </div>
         </div>

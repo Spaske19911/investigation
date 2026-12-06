@@ -30,6 +30,7 @@ const { values } = parseArgs({
     accomplice: { type: 'boolean', short: 'a', default: false },
     marathon: { type: 'boolean', default: false },
     epic: { type: 'boolean', default: false },
+    coop: { type: 'boolean', default: false },
     language: { type: 'string', short: 'l' },
     level: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
@@ -47,6 +48,7 @@ if (values.help) {
   -a, --accomplice          Killer + accomplice case (5-question closing report)
       --marathon            30–45 min case: 8–10 docs, 24–32 clues, 3 chained acts, passcode lock
       --epic                60–90 min case: 12–14 docs, 35–45 clues, 4 chained acts, 2 code locks
+      --coop                Co-op case for 2–4 players: files split by role, deductions need two players
       --level <1-10>        Value for the case's "difficulty" field (default: from the options above)
   -l, --language <name>     Language of the case text, e.g. "Serbian (Latin script)"
       --strict-schema       Also enforce the JSON Schema via Gemini structured output`)
@@ -100,6 +102,7 @@ const promptOptions: CasePromptOptions = {
   accomplice: values.accomplice,
   language: values.language,
   length: values.epic ? 'epic' : values.marathon ? 'marathon' : 'standard',
+  coop: values.coop,
 }
 
 const history: Content[] = [

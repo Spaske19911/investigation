@@ -407,6 +407,7 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [target, setTarget] = useState<PromptTarget>('claude')
   const [accomplice, setAccomplice] = useState(false)
+  const [coop, setCoop] = useState(false)
   // Long cases by default: the player asked for them.
   const [length, setLength] = useState<'standard' | 'marathon' | 'epic'>('epic')
   const long = length !== 'standard'
@@ -424,6 +425,7 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
       target,
       accomplice: accomplice || long,
       length,
+      coop,
       language: language.trim() || undefined,
     })
 
@@ -433,7 +435,7 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
     window.setTimeout(() => setStatus('idle'), ok ? 2000 : 5000)
   }
 
-  const download = () => downloadFile(`noir-case-prompt-${target}-ep${nextEpisode}.md`, prompt(), 'text/markdown')
+  const download = () => downloadFile(`noir-case-prompt-${target}${coop ? '-coop' : ''}-ep${nextEpisode}.md`, prompt(), 'text/markdown')
 
   return (
     <section className="mt-5 rounded-sm border border-ink/25 bg-white/30 p-4">
@@ -496,6 +498,10 @@ function PromptPanel({ existingTitles, onNext }: { existingTitles: string[]; onN
             className="accent-red-800"
           />
           Accomplice
+        </label>
+        <label className="flex items-center gap-1.5 text-sm text-ink" title="For 2–4 players: each player reads only their role's files, and every key deduction needs two of them">
+          <input type="checkbox" checked={coop} onChange={(e) => setCoop(e.target.checked)} className="accent-red-800" />
+          Co-op
         </label>
         <input
           value={language}

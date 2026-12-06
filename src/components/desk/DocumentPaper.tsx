@@ -1,9 +1,7 @@
-import { useRef } from 'react'
 import type { DocumentItem, DocumentKind } from '../../types/scenario'
 import { DOCUMENT_ICONS } from '../shared/meta'
 import { DocumentBlocks } from './DocumentBlocks'
 import { PinDocumentContext } from './pinContext'
-import { SelectionPin } from './SelectionPin'
 
 const PAPER: Record<DocumentKind, string> = {
   'police-report': 'paper paper-cream font-typewriter',
@@ -15,11 +13,10 @@ const PAPER: Record<DocumentKind, string> = {
 }
 
 export function DocumentPaper({ doc }: { doc: DocumentItem }) {
-  const paperRef = useRef<HTMLElement>(null)
   const Icon = DOCUMENT_ICONS[doc.kind]
 
   return (
-    <article ref={paperRef} key={doc.id} className={`${PAPER[doc.kind]} relative mx-auto w-full max-w-3xl px-5 py-7 sm:py-9 sm:px-12 animate-fade-in`}>
+    <article key={doc.id} className={`${PAPER[doc.kind]} relative mx-auto w-full max-w-3xl px-5 py-7 sm:py-9 sm:px-12 animate-fade-in`}>
       {/* Paper clip */}
       <div className="absolute -top-3 left-6 h-12 w-4 sm:left-10 rounded-full border-[3px] border-stone-400/90 shadow" />
 
@@ -46,7 +43,6 @@ export function DocumentPaper({ doc }: { doc: DocumentItem }) {
       <PinDocumentContext.Provider value={doc.id}>
         <DocumentBlocks blocks={doc.blocks} kind={doc.kind} />
       </PinDocumentContext.Provider>
-      <SelectionPin containerRef={paperRef} documentId={doc.id} />
     </article>
   )
 }
