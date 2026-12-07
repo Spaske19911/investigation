@@ -10,6 +10,7 @@ import { BriefingModal } from './components/layout/BriefingModal'
 import { Toasts } from './components/layout/Toasts'
 import { TopBar } from './components/layout/TopBar'
 import { CaseLibraryModal } from './components/library/CaseLibraryModal'
+import { PartnerPanel } from './components/partner/PartnerPanel'
 import { useEffect } from 'react'
 import { HAS_SERVER } from './db/serverApi'
 import { CaseTimerController } from './hooks/useCaseTimer'
@@ -75,6 +76,7 @@ export default function App() {
       <CaseLibraryModal />
       <CoopModal />
       <ChatPanel />
+      <PartnerPanel />
     </div>
   )
 }

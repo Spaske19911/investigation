@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Keyb
 import { CHAT_MAX_LENGTH, ROLE_INFO } from '../../engine/coop'
 import { useChatStore } from '../../store/chatStore'
 import { useGameStore } from '../../store/gameStore'
+import { usePartnerStore } from '../../store/partnerStore'
 import { sendChat } from '../../sync/roomSync'
 import type { ChatMessage, RoomPlayer } from '../../types/coop'
 
@@ -24,7 +25,10 @@ export function ChatPanel() {
       {open && <ChatWindow players={room.state.players} me={room.me} code={room.code} onClose={() => setOpen(false)} />}
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) usePartnerStore.getState().setOpen(false)
+          setOpen(!open)
+        }}
         aria-label={open ? 'Close the room chat' : `Room chat${unread ? `, ${unread} unread` : ''}`}
         aria-expanded={open}
         className={`relative flex size-11 items-center justify-center rounded-full border shadow-xl backdrop-blur transition ${

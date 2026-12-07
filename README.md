@@ -276,6 +276,18 @@ account. Solo play is unchanged.
   or picking a solo case, leaves on this device; the room code brings you back.
   Rooms are deleted 48 hours after their last change.
 
+## AI partner
+
+With a server, the cigarette button in the bottom-left corner opens a chat with
+a hard-boiled senior partner (Gemini, through the backend, which holds the key).
+Accuse someone and they push back: which document, which contradiction, what
+about the alibi? When your reasoning links two cards on the board, the partner
+ties the red string for you, and rules fire as if you had tied it yourself.
+
+The partner sees only your open files, your board and its strings, never sealed
+envelopes, codes or the solution, so it can't spoil the case. The conversation
+is kept per case on this device; the eraser starts it over.
+
 ## Controls
 
 - Click any paragraph, note, dialogue line, table row or form field to pin it
